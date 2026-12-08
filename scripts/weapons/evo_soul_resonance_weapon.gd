@@ -129,6 +129,8 @@ func _update_sonic_cross(delta: float) -> void:
 	var width: float = calc_area(52.0)
 	var dmg: int = calc_damage(76.0)
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return
 	for k in range(4):
 		var dir: Vector2 = Vector2.from_angle(base_ang + float(k) * (TAU * 0.25))
 		var beam := SonicBoomBeam.new()

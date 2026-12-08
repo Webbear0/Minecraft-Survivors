@@ -30,6 +30,8 @@ func _try_fire() -> bool:
 	var tick_cd: float = TICK_INTERVALS[idx]
 	var slow: float = SLOW_FACTORS[idx]
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 
 	var chosen_spots: Array[Vector2] = []
 	for i in range(count):

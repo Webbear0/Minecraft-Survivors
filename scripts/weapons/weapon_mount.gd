@@ -15,6 +15,10 @@ func _sync_weapons() -> void:
 		if GameState.get_weapon_level(existing_wid) <= 0:
 			var old_node: Node = _weapon_nodes[existing_wid]
 			if is_instance_valid(old_node):
+				old_node.set_process(false)
+				old_node.set_process_input(false)
+				if old_node.has_method("clear_pending_bursts"):
+					old_node.clear_pending_bursts()
 				old_node.queue_free()
 			_weapon_nodes.erase(existing_wid)
 

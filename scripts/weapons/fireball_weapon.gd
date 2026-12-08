@@ -24,24 +24,32 @@ func _try_fire() -> bool:
 	var radius: float = calc_area(RADII[idx])
 	var ember_dur: float = 1.4 if weapon_level >= 3 else 0.75
 	var ember_dmg: int = maxi(2, roundi(float(dmg) * 0.35))
-	var container: Node = get_projectiles_container()
+	if get_projectiles_container() == null:
+		return false
 
 	for i in range(count):
 		var chosen: Node2D = candidates[i % candidates.size()]
 		var delay: float = 0.07 * float(i)
 		if delay <= 0.0:
-			_spawn_fireball(chosen.global_position, dmg, radius, ember_dur, ember_dmg, container)
+			_spawn_fireball(chosen.global_position, dmg, radius, ember_dur, ember_dmg)
 		else:
 			var cid: int = chosen.get_instance_id()
 			var fb_pos: Vector2 = chosen.global_position
 			schedule_burst(delay, func() -> void:
+				if not is_inside_tree() or GameState.is_game_over:
+					return
 				var aim_pos: Vector2 = WeaponBase.resolve_target_pos(cid, fb_pos)
-				_spawn_fireball(aim_pos, dmg, radius, ember_dur, ember_dmg, container)
+				_spawn_fireball(aim_pos, dmg, radius, ember_dur, ember_dmg)
 			)
 	return true
 
 
-func _spawn_fireball(target_pos: Vector2, dmg: int, radius: float, ember_dur: float, ember_dmg: int, container: Node) -> void:
+func _spawn_fireball(target_pos: Vector2, dmg: int, radius: float, ember_dur: float, ember_dmg: int) -> void:
+	if not is_inside_tree() or GameState.is_game_over:
+		return
+	var container: Node = get_projectiles_container()
+	if container == null or not is_instance_valid(container):
+		return
 	var dir: Vector2 = (target_pos - global_position).normalized()
 	if dir.length_squared() < 0.01:
 		dir = Vector2.RIGHT

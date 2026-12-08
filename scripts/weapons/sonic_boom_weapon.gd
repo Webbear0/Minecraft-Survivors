@@ -29,6 +29,8 @@ func _try_fire() -> bool:
 		main_dir = Vector2.RIGHT
 
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 	for i in range(count):
 		var dir: Vector2 = main_dir if i == 0 else -main_dir
 		if i > 0 and targets.size() > 1:

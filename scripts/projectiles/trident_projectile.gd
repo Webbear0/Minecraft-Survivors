@@ -118,9 +118,12 @@ func _try_spawn_lightning(target: Node2D) -> void:
 	var zap_r: float = 42.0 * GameState.area_mult
 	WeaponBase.deal_radial_damage(get_tree(), strike_pos, zap_r, lightning_damage, 48.0, Color(0.65, 0.95, 1.0), "projectile")
 	AudioManager.play("trident_thunder", -9.0, 1.2, 0.12)
-	var bolt := _LightningBoltVfx.new(strike_pos, zap_r)
 	var container := get_tree().get_first_node_in_group("projectiles_container")
-	(container if container != null else get_tree().current_scene).add_child(bolt)
+	var parent: Node = container if container != null else get_tree().current_scene
+	if parent == null or not is_instance_valid(parent):
+		return
+	var bolt := _LightningBoltVfx.new(strike_pos, zap_r)
+	parent.add_child(bolt)
 
 
 func _draw() -> void:

@@ -20,6 +20,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if GameState.is_game_over:
+		queue_free()
+		return
 	if GameState.enemy_freeze_timer > 0.0:
 		return
 	position += direction * speed * delta

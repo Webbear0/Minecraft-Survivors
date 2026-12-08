@@ -30,26 +30,42 @@ func _process(delta: float) -> void:
 
 ## 武器局部安全的延迟发射调度：节点销毁时自动作废，杜绝跨定时器 Lambda 捕获已释放节点报错
 func schedule_burst(delay: float, callback: Callable) -> void:
+	if not is_inside_tree() or GameState.is_game_over or not callback.is_valid():
+		return
 	if delay <= 0.0:
 		callback.call()
 		return
 	_burst_queue.append({"delay": delay, "cb": callback})
 
 
+func _exit_tree() -> void:
+	_burst_queue.clear()
+
+
+func clear_pending_bursts() -> void:
+	_burst_queue.clear()
+
+
 func _process_bursts(delta: float) -> void:
 	if _burst_queue.is_empty():
+		return
+	if not is_inside_tree() or GameState.is_game_over:
+		_burst_queue.clear()
 		return
 	var remain: Array[Dictionary] = []
 	for entry: Dictionary in _burst_queue:
 		var t: float = float(entry["delay"]) - delta
 		if t <= 0.0:
 			var cb: Callable = entry["cb"]
-			if cb.is_valid():
+			if is_inside_tree() and not GameState.is_game_over and cb.is_valid():
 				cb.call()
 		else:
 			entry["delay"] = t
 			remain.append(entry)
-	_burst_queue = remain
+	if not is_inside_tree() or GameState.is_game_over:
+		_burst_queue.clear()
+	else:
+		_burst_queue = remain
 
 
 ## 通过实例ID安全追踪仍存活的目标坐标，目标已消亡时平滑回退到预设坐标

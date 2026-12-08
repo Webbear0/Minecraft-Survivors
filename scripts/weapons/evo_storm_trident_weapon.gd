@@ -24,6 +24,8 @@ func _try_fire() -> bool:
 	if owner_node == null:
 		owner_node = self
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 	var step: float = deg_to_rad(13.0)
 	var start_ang: float = -step * 1.5
 

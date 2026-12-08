@@ -36,6 +36,8 @@ func _try_fire() -> bool:
 	var idx: int = mini(weapon_level - 1, 4)
 	var base_dir: Vector2 = (target.global_position - global_position).normalized()
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 
 	if _is_crossbow_mode():
 		var count: int = 2 if weapon_level >= 5 else 1

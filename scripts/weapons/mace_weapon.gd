@@ -25,9 +25,10 @@ func _try_fire() -> bool:
 	var dmg: int = calc_damage(DAMAGES[idx] * spd_bonus)
 	var rad: float = calc_area(RADII[idx])
 	var kb: float = KNOCKBACKS[idx]
-	var container: Node = get_projectiles_container()
+	if get_projectiles_container() == null:
+		return false
 
-	_spawn_slam(primary.global_position, dmg, rad, kb, container)
+	_spawn_slam(primary.global_position, dmg, rad, kb)
 
 	if count >= 2:
 		var dir_from_player: Vector2 = (primary.global_position - global_position).normalized()
@@ -38,12 +39,18 @@ func _try_fire() -> bool:
 		if back_enemy != null and back_enemy != primary:
 			second_pos = back_enemy.global_position
 		schedule_burst(0.16, func() -> void:
-			_spawn_slam(second_pos, dmg, rad, kb, container)
+			if is_inside_tree() and not GameState.is_game_over:
+				_spawn_slam(second_pos, dmg, rad, kb)
 		)
 	return true
 
 
-func _spawn_slam(pos: Vector2, dmg: int, rad: float, kb: float, container: Node) -> void:
+func _spawn_slam(pos: Vector2, dmg: int, rad: float, kb: float) -> void:
+	if not is_inside_tree() or GameState.is_game_over:
+		return
+	var container: Node = get_projectiles_container()
+	if container == null or not is_instance_valid(container):
+		return
 	var slam := MaceSlamVfx.new()
 	slam.setup(pos, dmg, rad, 0.50, kb, false)
 	container.add_child(slam)

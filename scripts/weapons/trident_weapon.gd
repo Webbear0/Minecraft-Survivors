@@ -28,6 +28,8 @@ func _try_fire() -> bool:
 		base_dir = Vector2.RIGHT
 
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 	var owner_node: Node2D = get_parent().get_parent() as Node2D
 	if owner_node == null:
 		owner_node = self

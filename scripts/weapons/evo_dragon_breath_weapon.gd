@@ -19,6 +19,8 @@ func _try_fire() -> bool:
 	var radius: float = calc_area(74.0)
 	var end_blast: int = calc_damage(42.0)
 	var container: Node = get_projectiles_container()
+	if container == null:
+		return false
 	var used: Array[Vector2] = []
 
 	for i in range(4):
