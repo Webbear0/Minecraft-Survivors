@@ -21,10 +21,10 @@ is_elite = true
 drops_chest = true
 
 [node name="Shadow" type="ColorRect" parent="."]
-offset_left = -7.0
-offset_top = 11.0
-offset_right = 7.0
-offset_bottom = 14.0
+offset_left = -8.0
+offset_top = 15.0
+offset_right = 8.0
+offset_bottom = 18.0
 color = Color(0, 0, 0, 0.42)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
@@ -38,7 +38,7 @@ position = Vector2(0, 3)
 shape = SubResource("CircleShape2D_witch")
 
 [node name="EliteHpBar" type="Node2D" parent="."]
-position = Vector2(-11, -20)
+position = Vector2(-11, -24)
 
 [node name="Bg" type="ColorRect" parent="EliteHpBar"]
 offset_right = 22.0

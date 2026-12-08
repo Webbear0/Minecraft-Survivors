@@ -33,12 +33,13 @@ func setup(from_pos: Vector2, to_pos: Vector2, dmg: int = 4, r: float = 34.0, du
 
 
 func _ready() -> void:
+	add_to_group("enemy_attack")
 	global_position = target_pos
 	bottle_sprite.global_position = start_pos
 
 
 func _process(delta: float) -> void:
-	if GameState.is_game_over:
+	if GameState.is_game_over or GameState.boss_victory_pending:
 		queue_free()
 		return
 	if GameState.enemy_freeze_timer > 0.0:

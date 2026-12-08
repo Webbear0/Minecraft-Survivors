@@ -59,7 +59,7 @@ func _compute_move_velocity(to_player: Vector2, dist: float, delta: float) -> Ve
 		_spawn_area_blasts()
 
 	var dir: Vector2 = to_player.normalized()
-	var spd: float = move_speed * (1.25 if _is_enraged else 1.0)
+	var spd: float = move_speed * (1.42 if _is_enraged else 1.0)
 	if dist > 95.0:
 		return dir * spd
 	if dist > 42.0:
@@ -111,7 +111,7 @@ func _spawn_area_blasts() -> void:
 		blast.global_position = Vector2(clampf(pos.x, -bnd, bnd), clampf(pos.y, -bnd, bnd))
 		blast.z_index = -1
 		effects.add_child(blast)
-		blast.setup(44.0, 0.95, dmg, Color(0.82, 0.25, 1.0))
+		blast.setup(44.0, 0.95, dmg, Color(1.0, 0.16, 0.22))
 
 
 func _draw() -> void:

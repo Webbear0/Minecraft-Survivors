@@ -17,7 +17,7 @@ func _ready() -> void:
 
 
 func is_immune_to(dmg_kind: String) -> bool:
-	return dmg_kind != "melee"
+	return not dmg_kind.begins_with("melee")
 
 
 func _on_immune_hit(dmg_kind: String) -> void:

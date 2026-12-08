@@ -55,7 +55,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if GameState.is_game_over:
+	if GameState.is_game_over or GameState.boss_victory_pending:
 		return
 	if GameState.enemy_freeze_timer > 0.0:
 		return
@@ -214,7 +214,7 @@ func _spawn_witch_elite(hp_mult: float) -> void:
 
 
 func _spawn_enderman_squad(hp_mult: float) -> void:
-	const SQUAD_COUNT: int = 4
+	const SQUAD_COUNT: int = 5
 	_enderman_squad_left = SQUAD_COUNT
 	var base_ang: float = randf() * TAU
 	for i in range(SQUAD_COUNT):
@@ -223,7 +223,7 @@ func _spawn_enderman_squad(hp_mult: float) -> void:
 		em.global_position = Vector2(clampf(pos.x, -ARENA_BOUND, ARENA_BOUND), clampf(pos.y, -ARENA_BOUND, ARENA_BOUND))
 		_enemies_container.add_child(em)
 		em.configure_variant({
-			"max_hp": 540,
+			"max_hp": 660,
 			"move_speed": 68.0,
 			"contact_damage": 6,
 			"xp_drop": 9,
@@ -236,7 +236,7 @@ func _spawn_enderman_squad(hp_mult: float) -> void:
 		})
 		em.apply_wave_scaling(maxf(1.0, hp_mult * 0.85))
 		em.died.connect(_on_enderman_squad_member_died)
-	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -26), "末影人精英小队（4只）来袭！全灭必掉宝箱", Color(0.85, 0.42, 1.0), "res://assets/textures/items/ender_pearl.png")
+	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -26), "末影人精英小队（5只）来袭！全灭必掉宝箱", Color(0.85, 0.42, 1.0), "res://assets/textures/items/ender_pearl.png")
 
 
 func _on_enderman_squad_member_died(_enemy: EnemyBase, death_pos: Vector2, _cause: String) -> void:

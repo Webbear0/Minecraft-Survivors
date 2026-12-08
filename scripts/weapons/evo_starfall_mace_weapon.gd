@@ -1,7 +1,7 @@
 extends WeaponBase
-## 进化超武：沉重碎星神锤（震荡重锤 Lv.5 + 力量钻石 Lv.5），三连天降碎星震击 + 外扩余震（melee）
+## 进化超武：沉重碎星神锤（震荡重锤 Lv.5 + 力量钻石 Lv.5），三连天降碎星雷击 + 外扩余震（melee_lightning）
 
-const COOLDOWN: float = 1.50
+const COOLDOWN: float = 2.00
 
 
 func _get_cooldown() -> float:

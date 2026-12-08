@@ -5,7 +5,7 @@ const BLAZE_TEX: Texture2D = preload("res://assets/textures/items/blaze_rod.png"
 
 const COOLDOWNS: Array[float] = [0.55, 0.50, 0.45, 0.40, 0.35]
 const DAMAGES: Array[float] = [4.0, 6.0, 8.0, 11.0, 14.0]
-const RADII: Array[float] = [34.0, 40.0, 46.0, 52.0, 60.0]
+const RADII: Array[float] = [30.0, 35.0, 40.0, 45.0, 52.0]
 const KNOCKBACKS: Array[float] = [38.0, 44.0, 50.0, 58.0, 68.0]
 const ORB_COUNTS: Array[int] = [2, 2, 3, 3, 4]
 const ORB_DAMAGES: Array[float] = [9.0, 13.0, 17.0, 22.0, 28.0]

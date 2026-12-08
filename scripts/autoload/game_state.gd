@@ -37,7 +37,10 @@ const NORMAL_ELITE_DIAMONDS: int = 2
 const FAST_ELITE_DIAMONDS: int = 1
 const NORMAL_VICTORY_DIAMONDS: int = 5
 const FAST_VICTORY_DIAMONDS: int = 3
-const MENDING_XP_STEP: int = 50
+const MENDING_XP_STEP: int = 100
+const HIGH_LEVEL_XP_THRESHOLD: int = 50
+const HIGH_LEVEL_XP_SCALE: float = 0.20
+const PASSIVE_STEP_BONUSES_10_30: Array[float] = [0.0, 0.10, 0.15, 0.20, 0.25, 0.30]
 const MAP_HALF_TILES: int = 64  # 128x128 地图半边格数（坐标 [-64, 63]）
 const TILE_SIZE: int = 16
 const MAP_HALF_PX: float = float(MAP_HALF_TILES * TILE_SIZE)  # 1024.0 px
@@ -142,7 +145,7 @@ const ENCHANT_DEFS: Dictionary = {
 		"icon": "res://assets/textures/items/book_enchanted.png",
 		"badge_icon": "res://assets/textures/items/lapis_lazuli.png",
 		"color": Color(0.98, 0.86, 0.25),
-		"desc": "吸收经验为角色修补生命（每 50 经验回复 1 点生命，即半颗红心，至生命上限）"
+		"desc": "吸收经验为角色修补生命（每 100 经验回复 1 点生命，即半颗红心，至生命上限）"
 	}
 }
 
@@ -348,11 +351,11 @@ const WEAPON_DEFS: Dictionary = {
 		"max_level": 5,
 		"desc_unlock": "重制【近战守护】：周身炽焰灼烧环 + 公转烈焰棒近战撞击（破末影人/凋灵护甲）",
 		"desc_levels": [
-			"解锁火轮阵：34px 烈焰灼烧内环 + 2 根高速公转烈焰棒护体",
-			"火轮半径扩至 40px，烈焰棒近战撞击伤害提高至 13",
-			"召唤第 3 根公转烈焰棒，内环灼伤频率加快至 0.45s",
-			"半径扩至 52px，烈焰棒撞击跃升至 22 点并强击退贴脸怪",
-			"满级觉醒：4 根烈焰棒高速环绕护体 + 60px 狂暴近战火轮"
+			"解锁火轮阵：30px 烈焰灼烧内环 + 2 根高速公转烈焰棒护体",
+			"火轮半径扩至 35px，烈焰棒近战撞击伤害提高至 13",
+			"召唤第 3 根公转烈焰棒，半径扩至 40px 且灼伤频率加快至 0.45s",
+			"半径扩至 45px，烈焰棒撞击跃升至 22 点并强击退贴脸怪",
+			"满级觉醒：4 根烈焰棒高速环绕护体 + 52px 狂暴近战火轮"
 		]
 	},
 	"trident": {
@@ -443,12 +446,12 @@ const EVOLUTION_DEFS: Dictionary = {
 	"evo_starfall_mace": {
 		"id": "evo_starfall_mace",
 		"name": "沉重碎星神锤",
-		"icon": "res://assets/textures/items/heavy_core.png",
+		"icon": "res://assets/textures/items/starfall_mace.png",
 		"kind": "weapon_passive",
 		"material_a": {"category": "weapon", "id": "mace"},
 		"material_b": {"category": "passive", "id": "might"},
 		"max_level": 1,
-		"desc": "连续砸下 3 记高威破甲天降碎星震击（近战判定），引爆二段外扩地裂余震"
+		"desc": "连续砸下 3 记高威破甲天降碎星雷击（近战+雷电判定），引爆二段外扩余震（苦力怕免疫并充能）"
 	},
 	"evo_immortal_totem": {
 		"id": "evo_immortal_totem",
@@ -503,21 +506,28 @@ const PASSIVE_DEFS: Dictionary = {
 		"name": "红石激流",
 		"icon": "res://assets/textures/items/redstone_dust.png",
 		"max_level": 5,
-		"desc": "全武器攻击冷却时间缩短 10%"
+		"desc": "全武器攻击冷却时间缩短 7%"
 	},
 	"might": {
 		"id": "might",
 		"name": "力量钻石",
 		"icon": "res://assets/textures/items/diamond.png",
 		"max_level": 5,
-		"desc": "所有武器造成伤害 +18%"
+		"desc": "所有武器造成伤害 +15%"
 	},
 	"wisdom": {
 		"id": "wisdom",
 		"name": "智慧经验瓶",
 		"icon": "res://assets/textures/items/experience_bottle.png",
 		"max_level": 5,
-		"desc": "拾取经验球获得的经验值 +10%（满级 +50%）"
+		"desc": "拾取经验球获得的经验值提升（Lv.1 +10%，满级 +30%）",
+		"desc_levels": [
+			"经验获取提升 +10%",
+			"经验获取提升至 +15%",
+			"经验获取提升至 +20%",
+			"经验获取提升至 +25%",
+			"满级智慧：经验获取提升至最大 +30%"
+		]
 	},
 	"totem": {
 		"id": "totem",
@@ -552,7 +562,14 @@ const PASSIVE_DEFS: Dictionary = {
 		"name": "紫晶棱镜",
 		"icon": "res://assets/textures/items/amethyst_shard.png",
 		"max_level": 5,
-		"desc": "所有武器攻击范围、爆炸半径与弹幕尺寸 +10%（满级 +50%）"
+		"desc": "所有武器攻击范围、爆炸半径与弹幕尺寸提升（Lv.1 +10%，满级 +30%）",
+		"desc_levels": [
+			"攻击、光环与爆炸范围扩大 +10%",
+			"攻击与爆炸范围提升至 +15%",
+			"攻击与爆炸范围提升至 +20%",
+			"攻击与爆炸范围提升至 +25%",
+			"满级棱镜：攻击与爆炸范围提升至最大 +30%"
+		]
 	}
 }
 
@@ -606,6 +623,7 @@ var passives: Dictionary = {}
 var enchants: Dictionary = {}
 var absorption_hp: int = 0
 var _mending_xp_acc: int = 0
+var _xp_frac_acc: float = 0.0
 
 var speed_mult: float = 1.0
 var cooldown_mult: float = 1.0
@@ -1082,6 +1100,8 @@ func reset_run() -> void:
 	current_wave = 1
 	is_game_over = false
 	is_victory = false
+	if get_tree() != null:
+		get_tree().paused = false
 	enemy_freeze_timer = 0.0
 	poison_timer = 0.0
 	_poison_tick_timer = 0.0
@@ -1104,6 +1124,7 @@ func reset_run() -> void:
 	enchants = {}
 	absorption_hp = 0
 	_mending_xp_acc = 0
+	_xp_frac_acc = 0.0
 	_recalc_passives()
 
 	hp_changed.emit(hp, max_hp)
@@ -1243,7 +1264,12 @@ func _calc_xp_needed(lv: int) -> int:
 func add_xp(amount: int) -> void:
 	if is_game_over:
 		return
-	var gained: int = maxi(1, roundi(float(amount) * xp_gain_mult)) if amount > 0 else 0
+	var gained: int = 0
+	if amount > 0:
+		var lv_scale: float = HIGH_LEVEL_XP_SCALE if level >= HIGH_LEVEL_XP_THRESHOLD else 1.0
+		_xp_frac_acc += float(amount) * xp_gain_mult * lv_scale
+		gained = int(floor(_xp_frac_acc + 0.0001))
+		_xp_frac_acc = maxf(0.0, _xp_frac_acc - float(gained))
 	xp += gained
 	if gained > 0 and has_enchant("armor", "mending"):
 		_apply_mending_xp(gained)
@@ -1639,9 +1665,7 @@ func is_all_equipment_maxed() -> bool:
 	return are_all_equipped_max(weapons, WEAPON_DEFS, MAX_WEAPON_SLOTS, get_blocked_base_items("weapon")) and are_all_equipped_max(passives, PASSIVE_DEFS, MAX_PASSIVE_SLOTS, get_blocked_base_items("passive"))
 
 
-func _collect_enchant_options() -> Array:
-	if not is_all_equipment_maxed():
-		return []
+func _get_enchant_slot_targets() -> Array[Dictionary]:
 	var slot_targets: Array[Dictionary] = []
 	if weapons.has("sword"):
 		var disp_s: Dictionary = get_item_display_info("weapon", "sword", get_weapon_level("sword"))
@@ -1659,6 +1683,20 @@ func _collect_enchant_options() -> Array:
 	if passives.has("armor"):
 		var disp_p: Dictionary = get_item_display_info("passive", "armor", get_passive_level("armor"))
 		slot_targets.append({"slot": "armor", "target": "armor", "name": disp_p["name"], "icon": disp_p["icon"]})
+	return slot_targets
+
+
+func are_all_enchantable_items_enchanted() -> bool:
+	for st: Dictionary in _get_enchant_slot_targets():
+		if get_item_enchant(str(st["slot"])) == "":
+			return false
+	return true
+
+
+func _collect_enchant_options() -> Array:
+	if not is_all_equipment_maxed():
+		return []
+	var slot_targets: Array[Dictionary] = _get_enchant_slot_targets()
 
 	var result: Array = []
 	for st: Dictionary in slot_targets:
@@ -1854,6 +1892,10 @@ func roll_upgrade_options(count: int = 3, allow_replace: bool = true, prev_optio
 		if picked.size() < count:
 			picked.append(chosen_evo)
 
+	# 满级满配且可附魔物品均已附魔过、血量未满时，升级三选一保底出现 1 个可回血道具
+	if source == "levelup" and maxed and are_all_enchantable_items_enchanted() and hp < max_hp and picked.size() < count:
+		picked.append(_make_heal_supply_option())
+
 	while picked.size() < count and (not pool.is_empty() or not fallback_pool.is_empty()):
 		if pool.is_empty():
 			pool = fallback_pool
@@ -1870,19 +1912,23 @@ func roll_upgrade_options(count: int = 3, allow_replace: bool = true, prev_optio
 	picked.shuffle()
 
 	while picked.size() < count:
-		picked.append({
-			"type": "consumable",
-			"action": "heal",
-			"id": "emergency_apple",
-			"name": "附魔金苹果补给",
-			"icon": "res://assets/textures/items/apple_golden.png",
-			"current_level": 0,
-			"next_level": 1,
-			"is_new": false,
-			"is_replace": false,
-			"desc": "恢复 6 点生命值，整备状态再战尸潮"
-		})
+		picked.append(_make_heal_supply_option())
 	return picked
+
+
+func _make_heal_supply_option() -> Dictionary:
+	return {
+		"type": "consumable",
+		"action": "heal",
+		"id": "emergency_apple",
+		"name": "附魔金苹果补给",
+		"icon": "res://assets/textures/items/apple_golden.png",
+		"current_level": 0,
+		"next_level": 1,
+		"is_new": false,
+		"is_replace": false,
+		"desc": "恢复 6 点生命值，整备状态再战尸潮"
+	}
 
 
 func _rebalance_maxed_weights(target_pool: Array) -> void:
@@ -2031,11 +2077,13 @@ func _recalc_passives() -> void:
 	var base_spd: float = float(cdef.get("base_speed_mult", 1.0))
 	var base_mag: float = float(cdef.get("base_pickup_mult", 1.0))
 	speed_mult = base_spd * (1.0 + 0.12 * get_passive_level("swiftness"))
-	cooldown_mult = maxf(0.45, pow(0.90, float(get_passive_level("haste"))))
-	damage_mult = 1.0 + 0.18 * get_passive_level("might")
-	area_mult = 1.0 + 0.10 * get_passive_level("area_boost")
+	cooldown_mult = maxf(0.45, pow(0.93, float(get_passive_level("haste"))))
+	damage_mult = 1.0 + 0.15 * get_passive_level("might")
+	var area_lv: int = clampi(int(get_passive_level("area_boost")), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
+	var wis_lv: int = clampi(int(get_passive_level("wisdom")), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
+	area_mult = 1.0 + PASSIVE_STEP_BONUSES_10_30[area_lv]
 	pickup_radius_mult = base_mag * (1.0 + 0.35 * get_passive_level("magnet"))
-	xp_gain_mult = (1.0 + 0.10 * get_passive_level("wisdom")) * (1.45 if is_fast_mode() else 1.0)
+	xp_gain_mult = (1.0 + PASSIVE_STEP_BONUSES_10_30[wis_lv]) * (1.45 if is_fast_mode() else 1.0)
 	var armor_lv: int = get_passive_level("armor")
 	if armor_lv > 0:
 		armor_reduction = int(get_armor_tier_info(armor_lv)["reduction"])
