@@ -46,7 +46,10 @@ func _on_game_finished(victory: bool) -> void:
 	var cdef: Dictionary = GameState.get_character_def()
 	var mode_text: String = "快速模式 (10:00)" if GameState.is_fast_mode() else "标准模式 (20:00)"
 	var weapons_text: String = "、".join(weapon_names) if not weapon_names.is_empty() else "无"
-	summary_label.text = "出战角色：%s（%s）  |  %s\n存活时间：%s / %s\n最终等级：Lv.%d  |  击杀：%d 只  |  累计伤害：%d\n装备武器：%s" % [
+	var unlock_line: String = ""
+	if victory and not GameState.last_run_unlocks.is_empty():
+		unlock_line = "\n本局新解锁：%s" % "、".join(GameState.last_run_unlocks)
+	summary_label.text = "出战角色：%s（%s）  |  %s\n存活时间：%s / %s\n最终等级：Lv.%d  |  击杀：%d 只  |  累计伤害：%d\n装备武器：%s%s" % [
 		cdef["name"],
 		cdef["title"],
 		mode_text,
@@ -55,7 +58,8 @@ func _on_game_finished(victory: bool) -> void:
 		GameState.level,
 		GameState.kills,
 		GameState.total_damage,
-		weapons_text
+		weapons_text,
+		unlock_line
 	]
 	diamonds_label.text = "本局获得钻石：+%d（当前总计：%d）" % [GameState.run_diamonds, GameState.diamonds]
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/textures/blocks/dirt.png" id="2_dirt"]
@@ -12,7 +12,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_panel.tscn" id="10_shop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="11_settings"]
 [ext_resource type="Texture2D" path="res://assets/textures/entities/efe_sheet.png" id="12_efe"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/wooden_spear.png" id="13_spear"]
 [ext_resource type="Texture2D" path="res://assets/textures/items/anvil.png" id="14_anvil"]
 [ext_resource type="Texture2D" path="res://assets/textures/items/netherite_sword.png" id="15_netherite_sword"]
 
@@ -93,7 +92,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="CenterBox"]
-custom_minimum_size = Vector2(780, 525)
+custom_minimum_size = Vector2(780, 450)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="CenterBox/Panel"]
@@ -141,13 +140,6 @@ layout_mode = 2
 texture = SubResource("AtlasTexture_efe")
 stretch_mode = 5
 
-[node name="SpearIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-texture = ExtResource("13_spear")
-stretch_mode = 5
-
 [node name="BowIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
 texture_filter = 1
 custom_minimum_size = Vector2(48, 48)
@@ -177,16 +169,7 @@ theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 18
-text = "像素方块大逃杀 · 坚守 20 分钟体验完整昼夜，击败凋灵魔王"
-horizontal_alignment = 1
-
-[node name="GuideBox" type="Label" parent="CenterBox/Panel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.86, 0.88, 0.9, 1)
-theme_override_font_sizes/font_size = 15
-text = "• 角色：Steve(剑士) / Alex(游侠) / Ari(伐木工) / Efe(长矛手)，双击移动键可矛锋冲锋
-• 昼夜：00:00 午夜开局 → 12:00 正午烈日 → 24:00 迎战凋灵魔王
-• 进阶：剑/斧/矛/护甲 5 阶演化，击败精英怪与精英小队必掉秘境宝箱"
+text = "标准模式 20 分钟完整 MC 昼夜，击败凋灵（通关 +5 钻石）"
 horizontal_alignment = 1
 
 [node name="ModeRow" type="HBoxContainer" parent="CenterBox/Panel/VBox"]
@@ -236,6 +219,22 @@ custom_minimum_size = Vector2(135, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "退出游戏"
+
+[node name="VersionLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -36.0
+offset_right = 200.0
+offset_bottom = -12.0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.75, 0.78, 0.82, 0.85)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
+text = "v0.0.1"
 
 [node name="ShopPanel" parent="." instance=ExtResource("10_shop")]
 

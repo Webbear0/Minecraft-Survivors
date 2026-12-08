@@ -22,6 +22,7 @@ signal meta_changed()
 signal game_mode_changed(mode: String)
 signal poison_changed(remaining: float)
 signal audio_settings_changed()
+signal unlocks_changed()
 
 const SAVE_PATH: String = "user://save_data.json"
 const MAX_WEAPON_SLOTS: int = 5
@@ -141,7 +142,7 @@ const ENCHANT_DEFS: Dictionary = {
 		"icon": "res://assets/textures/items/book_enchanted.png",
 		"badge_icon": "res://assets/textures/items/lapis_lazuli.png",
 		"color": Color(0.98, 0.86, 0.25),
-		"desc": "吸收经验为角色修补生命（每 50 经验回复 1 点红心，至生命上限）"
+		"desc": "吸收经验为角色修补生命（每 50 经验回复 1 点生命，即半颗红心，至生命上限）"
 	}
 }
 
@@ -167,7 +168,7 @@ const CHARACTER_DEFS: Dictionary = {
 		"base_pickup_mult": 1.25,
 		"speed_text": "100%（标准）",
 		"pickup_text": "125%（+25% 扩大）",
-		"desc": "吃经验与补给极其轻松，适合近战硬刚、边砍边吸球滚雪球。"
+		"desc": "吃经验与补给极其轻松，适合近战硬刚、边砍边获取经验滚雪球。"
 	},
 	"alex": {
 		"id": "alex",
@@ -180,7 +181,7 @@ const CHARACTER_DEFS: Dictionary = {
 		"base_pickup_mult": 1.00,
 		"speed_text": "110%（+10% 加速）",
 		"pickup_text": "100%（标准）",
-		"desc": "走位灵活机动性强，擅长高速拉扯风筝尸潮与躲避 Boss 弹幕。"
+		"desc": "走位灵活机动性强，擅长高速拉扯风筝尸潮与躲避弹幕。"
 	},
 	"ari": {
 		"id": "ari",
@@ -193,6 +194,7 @@ const CHARACTER_DEFS: Dictionary = {
 		"base_pickup_mult": 1.10,
 		"speed_text": "105%（+5% 加速）",
 		"pickup_text": "110%（+10% 扩大）",
+		"unlock_hint": "通关标准模式解锁",
 		"desc": "以近战重斧劈砍为核心，兼顾飞斧远程补刀，攻守均衡全能。"
 	},
 	"efe": {
@@ -206,7 +208,8 @@ const CHARACTER_DEFS: Dictionary = {
 		"base_pickup_mult": 1.00,
 		"speed_text": "100%（标准）",
 		"pickup_text": "100%（标准）",
-		"desc": "初始 24 点高血量，手持可附魔长矛，移动自动戳刺、双击方向键高速冲锋。"
+		"unlock_hint": "通关快速模式解锁",
+		"desc": "初始高血量，手持可附魔长矛，移动自动戳刺、双击方向键高速冲锋。"
 	}
 }
 
@@ -362,7 +365,7 @@ const WEAPON_DEFS: Dictionary = {
 			"解锁三叉戟：向最近敌人掷出穿透飞戟，飞到极限后自动折返",
 			"射程提升至 215px，单程穿透伤害升至 20 点",
 			"同时掷出 2 把潮汐三叉戟交替往返收割敌群",
-			"射程增至 255px，返程更快且伤害提高至 30 点",
+			"射程增至 260px，返程更快且伤害提高至 30 点",
 			"满级觉醒：3 把三叉戟高频扇形穿透往返清场"
 		]
 	},
@@ -435,7 +438,7 @@ const EVOLUTION_DEFS: Dictionary = {
 		"material_a": {"category": "weapon", "id": "trident"},
 		"material_b": {"category": "passive", "id": "haste"},
 		"max_level": 1,
-		"desc": "高频齐射 4 把附魔激流圣戟往返贯穿，命中敌人自动召落蓝白引雷范围劈斩"
+		"desc": "高频齐射 4 把附魔激流圣戟往返贯穿，命中敌人有 55% 概率召落蓝白引雷范围劈斩"
 	},
 	"evo_starfall_mace": {
 		"id": "evo_starfall_mace",
@@ -469,7 +472,7 @@ const PASSIVE_DEFS: Dictionary = {
 		"desc_levels": [
 			"穿戴皮甲/铜甲：受到敌人与爆炸伤害减免（首升保底）",
 			"进阶锁链甲/金甲：进一步减少每次受到的伤害",
-			"进阶铁甲：减免 3 点（含强化加成）伤害，站撸更稳",
+			"进阶铁甲：基础减免 3 点伤害（可叠加铁匠铺强化），站撸更稳",
 			"进阶钻石甲：高额防御大幅抵消高频弹幕",
 			"终极下界合金甲：极致护体减伤，硬抗魔王重击"
 		]
@@ -564,6 +567,17 @@ var meta_upgrades: Dictionary = {
 }
 var equipped_ranged: String = "bow"  # "bow" 或 "crossbow"
 var game_mode: String = "normal"  # "normal" (20分钟) 或 "fast" (10分钟快速)
+var unlocked_characters: Dictionary = {
+	"steve": true,
+	"alex": true,
+	"ari": false,
+	"efe": false,
+}
+var unlocked_modes: Dictionary = {
+	"normal": true,
+	"fast": false,
+}
+var last_run_unlocks: Array[String] = []
 var audio_settings: Dictionary = {
 	"master": 1.0,
 	"bgm": 1.0,
@@ -645,8 +659,22 @@ func load_save() -> void:
 		equipped_ranged = "crossbow"
 	else:
 		equipped_ranged = "bow"
+	var saved_uchars: Variant = data.get("unlocked_characters", {})
+	if saved_uchars is Dictionary:
+		for cid: String in unlocked_characters.keys():
+			if cid == "steve" or cid == "alex":
+				unlocked_characters[cid] = true
+			elif (saved_uchars as Dictionary).has(cid):
+				unlocked_characters[cid] = bool((saved_uchars as Dictionary)[cid])
+	var saved_umodes: Variant = data.get("unlocked_modes", {})
+	if saved_umodes is Dictionary:
+		for mid: String in unlocked_modes.keys():
+			if mid == "normal":
+				unlocked_modes[mid] = true
+			elif (saved_umodes as Dictionary).has(mid):
+				unlocked_modes[mid] = bool((saved_umodes as Dictionary)[mid])
 	var saved_mode: String = str(data.get("game_mode", "normal"))
-	game_mode = "fast" if saved_mode == "fast" else "normal"
+	game_mode = "fast" if (saved_mode == "fast" and is_mode_unlocked("fast")) else "normal"
 	var saved_audio: Variant = data.get("audio_settings", {})
 	if saved_audio is Dictionary:
 		for ak: String in audio_settings.keys():
@@ -662,6 +690,8 @@ func save_data() -> void:
 		"meta_upgrades": meta_upgrades,
 		"equipped_ranged": equipped_ranged,
 		"game_mode": game_mode,
+		"unlocked_characters": unlocked_characters,
+		"unlocked_modes": unlocked_modes,
 		"audio_settings": audio_settings,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -1034,6 +1064,11 @@ func get_base_max_hp() -> int:
 
 
 func reset_run() -> void:
+	last_run_unlocks.clear()
+	if not is_character_unlocked(selected_character):
+		selected_character = "steve"
+	if game_mode == "fast" and not is_mode_unlocked("fast"):
+		game_mode = "normal"
 	var cdef: Dictionary = get_character_def()
 	max_hp = int(cdef.get("base_hp", 20))
 	hp = max_hp
@@ -1080,8 +1115,26 @@ func reset_run() -> void:
 	poison_changed.emit(0.0)
 
 
+func is_character_unlocked(cid: String) -> bool:
+	if cid == "steve" or cid == "alex":
+		return true
+	return bool(unlocked_characters.get(cid, false))
+
+
+func is_mode_unlocked(mode: String) -> bool:
+	if mode == "normal":
+		return true
+	return bool(unlocked_modes.get(mode, false))
+
+
+func get_character_unlock_hint(cid: String) -> String:
+	return str(get_character_def(cid).get("unlock_hint", ""))
+
+
 func set_game_mode(mode: String) -> void:
 	var normalized: String = "fast" if mode == "fast" else "normal"
+	if normalized == "fast" and not is_mode_unlocked("fast"):
+		return
 	if game_mode == normalized:
 		return
 	game_mode = normalized
@@ -1445,10 +1498,34 @@ func finish_game(victory: bool) -> void:
 	is_victory = victory
 	_modal_queue.clear()
 	_active_modal = ""
+	last_run_unlocks.clear()
+	if victory:
+		_process_victory_unlocks()
 	if victory and not _boss_diamonds_granted:
 		_boss_diamonds_granted = true
 		add_diamonds(get_victory_diamond_reward())
 	game_finished.emit(victory)
+
+
+func _process_victory_unlocks() -> void:
+	var unlocked_any: bool = false
+	if game_mode == "normal":
+		if not is_mode_unlocked("fast"):
+			unlocked_modes["fast"] = true
+			last_run_unlocks.append("快速模式（10分钟双倍速）")
+			unlocked_any = true
+		if not is_character_unlocked("ari"):
+			unlocked_characters["ari"] = true
+			last_run_unlocks.append("新角色：Ari（伐木工）")
+			unlocked_any = true
+	elif game_mode == "fast":
+		if not is_character_unlocked("efe"):
+			unlocked_characters["efe"] = true
+			last_run_unlocks.append("新角色：Efe（长矛手）")
+			unlocked_any = true
+	if unlocked_any:
+		save_data()
+		unlocks_changed.emit()
 
 
 func get_weapon_level(weapon_id: String) -> int:

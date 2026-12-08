@@ -19,6 +19,8 @@ var _anim_time: float = 0.0
 
 func _ready() -> void:
 	get_tree().paused = false
+	if not GameState.is_character_unlocked(GameState.selected_character):
+		GameState.selected_character = "steve"
 	main_panel.add_theme_stylebox_override("panel", McUiHelper.make_panel_box(Color(0.08, 0.09, 0.11, 0.94), Color(0.45, 0.72, 0.35)))
 	McUiHelper.style_button(back_btn)
 	McUiHelper.style_button(shop_btn)
@@ -35,6 +37,7 @@ func _ready() -> void:
 
 	GameState.diamonds_changed.connect(_on_diamonds_changed)
 	GameState.meta_changed.connect(_on_meta_updated)
+	GameState.unlocks_changed.connect(_on_unlocks_changed)
 
 	_refresh_diamonds()
 	_build_cards()
@@ -55,12 +58,27 @@ func _refresh_diamonds() -> void:
 
 
 func _refresh_mode_btn() -> void:
-	if GameState.is_fast_mode():
+	if not GameState.is_mode_unlocked("fast"):
+		mode_btn.disabled = true
+		mode_btn.text = "快速模式（通关标准解锁）"
+		mode_btn.modulate = Color(0.68, 0.70, 0.75, 0.88)
+		mode_btn.tooltip_text = "通关标准模式（20:00）后解锁快速模式"
+	elif GameState.is_fast_mode():
+		mode_btn.disabled = false
 		mode_btn.text = "模式：快速 10 分钟 ⇄"
 		mode_btn.modulate = Color(0.55, 0.96, 1.0)
+		mode_btn.tooltip_text = ""
 	else:
+		mode_btn.disabled = false
 		mode_btn.text = "模式：标准 20 分钟 ⇄"
 		mode_btn.modulate = Color(1.0, 0.95, 0.55)
+		mode_btn.tooltip_text = ""
+
+
+func _on_unlocks_changed() -> void:
+	_refresh_mode_btn()
+	_build_cards()
+	_refresh_selection_ui()
 
 
 func _on_meta_updated() -> void:
@@ -75,7 +93,7 @@ func _process(delta: float) -> void:
 	for cid: String in _card_refs.keys():
 		var refs: Dictionary = _card_refs[cid]
 		var atlas: AtlasTexture = refs["atlas"] as AtlasTexture
-		if cid == GameState.selected_character:
+		if cid == GameState.selected_character and GameState.is_character_unlocked(cid):
 			atlas.region = Rect2(float(walk_frame) * 24.0, 0.0, 24.0, 24.0)
 		else:
 			atlas.region = Rect2(0.0, 0.0, 24.0, 24.0)
@@ -113,8 +131,12 @@ func _cycle_character(step: int) -> void:
 	var cur_idx: int = CHAR_ORDER.find(GameState.selected_character)
 	if cur_idx < 0:
 		cur_idx = 0
-	var next_idx: int = (cur_idx + step + CHAR_ORDER.size()) % CHAR_ORDER.size()
-	_select_character(CHAR_ORDER[next_idx])
+	for _i in range(CHAR_ORDER.size()):
+		cur_idx = (cur_idx + step + CHAR_ORDER.size()) % CHAR_ORDER.size()
+		var cand: String = CHAR_ORDER[cur_idx]
+		if GameState.is_character_unlocked(cand):
+			_select_character(cand)
+			return
 
 
 func _build_cards() -> void:
@@ -286,6 +308,9 @@ func _add_stat_row(parent: VBoxContainer, key_text: String, val_text: String, va
 
 
 func _select_character(cid: String) -> void:
+	if not GameState.is_character_unlocked(cid):
+		AudioManager.play("click", -10.0, 0.65, 0.0)
+		return
 	if GameState.selected_character == cid:
 		return
 	GameState.selected_character = cid
@@ -294,20 +319,35 @@ func _select_character(cid: String) -> void:
 
 
 func _refresh_selection_ui() -> void:
+	if not GameState.is_character_unlocked(GameState.selected_character):
+		GameState.selected_character = "steve"
 	for cid: String in _card_refs.keys():
 		var refs: Dictionary = _card_refs[cid]
 		var panel: PanelContainer = refs["panel"] as PanelContainer
 		var btn: Button = refs["btn"] as Button
 		var avatar: TextureRect = refs["avatar"] as TextureRect
-		var is_selected: bool = (cid == GameState.selected_character)
+		var unlocked: bool = GameState.is_character_unlocked(cid)
+		var is_selected: bool = unlocked and (cid == GameState.selected_character)
 
-		if is_selected:
+		if not unlocked:
+			panel.add_theme_stylebox_override("panel", McUiHelper.make_panel_box(Color(0.07, 0.08, 0.10, 0.90), Color(0.28, 0.28, 0.34)))
+			panel.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			btn.disabled = true
+			var hint: String = GameState.get_character_unlock_hint(cid)
+			btn.text = hint if hint != "" else "尚未解锁"
+			btn.modulate = Color(0.70, 0.72, 0.76, 0.90)
+			avatar.modulate = Color(0.24, 0.24, 0.28, 0.92)
+		elif is_selected:
 			panel.add_theme_stylebox_override("panel", McUiHelper.make_panel_box(Color(0.14, 0.16, 0.21, 1.0), Color(0.98, 0.84, 0.28)))
+			panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			btn.disabled = false
 			btn.text = "✓ 当前已选择"
 			btn.modulate = Color(1.0, 0.96, 0.72)
 			avatar.modulate = Color.WHITE
 		else:
 			panel.add_theme_stylebox_override("panel", McUiHelper.make_panel_box(Color(0.10, 0.11, 0.14, 0.9), Color(0.36, 0.38, 0.44)))
+			panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			btn.disabled = false
 			btn.text = "选择该角色"
 			btn.modulate = Color.WHITE
 			avatar.modulate = Color(0.75, 0.75, 0.80)
@@ -318,4 +358,6 @@ func _on_back_pressed() -> void:
 
 
 func _on_start_pressed() -> void:
+	if not GameState.is_character_unlocked(GameState.selected_character):
+		GameState.selected_character = "steve"
 	get_tree().change_scene_to_file("res://scenes/world/game_world.tscn")
