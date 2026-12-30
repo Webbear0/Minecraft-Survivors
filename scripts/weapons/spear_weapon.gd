@@ -16,6 +16,7 @@ const DASH_DISTANCES: Array[float] = [92.0, 98.0, 104.0, 110.0, 118.0]
 const DOUBLE_TAP_WINDOW_MS: int = 360
 const CHORD_LEAD_MS: int = 80
 const DASH_STEER_WINDOW_SEC: float = 0.085
+const REMOTE_STEER_WINDOW_MS: int = 200
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 
 var _dash_cd_timer: float = 0.0
@@ -25,6 +26,7 @@ var _last_tap_ms: Dictionary = {}
 var _dash_steer_timer: float = 0.0
 var _steer_axes: Vector2 = Vector2.ZERO
 var _active_dash_strike: SpearThrust = null
+var _remote_steer_until_ms: int = 0
 
 
 func _ready() -> void:
@@ -69,6 +71,9 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if get_tree().paused or GameState.is_game_over or GameState.is_modal_open():
+		return
+	var owner_player: Node = _get_player()
+	if owner_player == null or not bool(owner_player.get("is_local_controlled")):
 		return
 	for act: StringName in MOVE_ACTIONS:
 		if event.is_action_pressed(act, false):
@@ -170,19 +175,19 @@ func _resolve_dash_dir(tapped_act: StringName, now_ms: int = -1) -> Vector2:
 
 
 func _get_player() -> Node2D:
-	return get_tree().get_first_node_in_group("player") as Node2D
+	return get_owner_player()
 
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, THRUST_COOLDOWNS.size() - 1)
-	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level)
-	return THRUST_COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * GameState.cooldown_mult
+	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level, owner_peer_id)
+	return THRUST_COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * get_owner_cooldown_mult()
 
 
 func get_dash_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, DASH_COOLDOWNS.size() - 1)
-	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level)
-	return DASH_COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * GameState.cooldown_mult
+	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level, owner_peer_id)
+	return DASH_COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * get_owner_cooldown_mult()
 
 
 func get_dash_remaining_cd() -> float:
@@ -200,14 +205,14 @@ func _try_fire() -> bool:
 	move_dir = move_dir.normalized()
 
 	var idx: int = mini(weapon_level - 1, THRUST_DAMAGES.size() - 1)
-	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level)
+	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level, owner_peer_id)
 	var bonus: float = float(tier.get("dmg_bonus", 0))
 	var dmg: int = calc_damage(THRUST_DAMAGES[idx] + bonus)
-	var copper_ext: float = 4.0 if (GameState.has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0
+	var copper_ext: float = 4.0 if (owner_has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0
 	var reach: float = calc_area(THRUST_REACHES[idx] + copper_ext)
 	var width: float = calc_area(THRUST_WIDTHS[idx])
-	var knock: float = THRUST_KNOCKBACKS[idx] * (2.1 if GameState.has_enchant("spear", "knockback") else 1.0)
-	var has_fire: bool = GameState.has_enchant("spear", "fire_aspect")
+	var knock: float = THRUST_KNOCKBACKS[idx] * (2.1 if owner_has_enchant("spear", "knockback") else 1.0)
+	var has_fire: bool = owner_has_enchant("spear", "fire_aspect")
 	var b_dur: float = 3.0 if has_fire else 0.0
 	var col: Color = Color(1.0, 0.54, 0.22) if has_fire else (tier["color"] as Color)
 	var tex: Texture2D = load(tier["icon"] as String)
@@ -220,6 +225,13 @@ func _try_fire() -> bool:
 	thrust.setup(player, move_dir, reach, width, dmg, knock, tex, col, b_dur, 4, false, 0.16)
 	container.add_child(thrust)
 	AudioManager.play("spear_attack", -8.0, 1.05, 0.08)
+	NetworkManager.send_weapon_visual("spear", {
+		"owner_peer_id": owner_peer_id,
+		"dir_x": move_dir.x, "dir_y": move_dir.y,
+		"reach": reach, "width": width,
+		"texture": tex.resource_path, "color": col,
+		"is_dash": false, "duration": 0.16,
+	}, "spear_attack", -8.0, 1.05, 0.08)
 	return true
 
 
@@ -232,12 +244,12 @@ func trigger_spear_dash(dir: Vector2) -> bool:
 
 	var norm_dir: Vector2 = dir.normalized() if dir.length_squared() > 0.01 else Vector2.RIGHT
 	var idx: int = mini(weapon_level - 1, DASH_DAMAGES.size() - 1)
-	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level)
+	var tier: Dictionary = GameState.get_spear_tier_info(weapon_level, owner_peer_id)
 	var bonus: float = float(tier.get("dmg_bonus", 0)) * 1.3
 	var dmg: int = calc_damage(DASH_DAMAGES[idx] + bonus)
-	var has_lunge: bool = GameState.has_enchant("spear", "lunge")
-	var has_fire: bool = GameState.has_enchant("spear", "fire_aspect")
-	var has_kb: bool = GameState.has_enchant("spear", "knockback")
+	var has_lunge: bool = owner_has_enchant("spear", "lunge")
+	var has_fire: bool = owner_has_enchant("spear", "fire_aspect")
+	var has_kb: bool = owner_has_enchant("spear", "knockback")
 
 	var dash_dist: float = DASH_DISTANCES[idx] * (1.65 if has_lunge else 1.0)
 	var dash_dur: float = 0.19 if has_lunge else 0.15
@@ -264,6 +276,33 @@ func trigger_spear_dash(dir: Vector2) -> bool:
 		container.add_child(strike)
 		_active_dash_strike = strike
 	AudioManager.play("spear_lunge", -6.0, 1.08 if has_lunge else 1.0, 0.06)
+	NetworkManager.send_weapon_visual("spear", {
+		"owner_peer_id": owner_peer_id,
+		"dir_x": norm_dir.x, "dir_y": norm_dir.y,
+		"reach": strike_reach, "width": strike_width,
+		"texture": tex.resource_path, "color": col,
+		"is_dash": true, "duration": dash_dur + 0.06,
+	}, "spear_lunge", -6.0, 1.08 if has_lunge else 1.0, 0.06)
+	if owner_peer_id == 2 and NetworkManager.is_online and NetworkManager.is_host:
+		_remote_steer_until_ms = Time.get_ticks_msec() + REMOTE_STEER_WINDOW_MS
+	else:
+		_remote_steer_until_ms = 0
+	NetworkManager.notify_spear_dash_started(owner_peer_id, norm_dir, dash_speed, dash_dur, _dash_cd_timer)
+	return true
+
+
+func steer_remote_dash(new_dir: Vector2) -> bool:
+	if _remote_steer_until_ms <= 0 or Time.get_ticks_msec() > _remote_steer_until_ms:
+		return false
+	if new_dir.length_squared() < 0.0001:
+		return false
+	_remote_steer_until_ms = 0
+	var norm_dir: Vector2 = new_dir.normalized()
+	var player := _get_player()
+	if player != null and player.has_method("steer_spear_dash"):
+		player.steer_spear_dash(norm_dir)
+	if is_instance_valid(_active_dash_strike):
+		_active_dash_strike.steer_direction(norm_dir)
 	return true
 
 

@@ -1,19 +1,24 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene format=3 uid="uid://bka7131r7ksdv"]
 
-[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/textures/blocks/dirt.png" id="2_dirt"]
-[ext_resource type="Texture2D" path="res://assets/textures/entities/steve_sheet.png" id="3_steve"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/wooden_sword.png" id="4_sword"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/bow_standby.png" id="5_bow"]
-[ext_resource type="Texture2D" path="res://assets/textures/entities/creeper_sheet.png" id="6_creeper"]
-[ext_resource type="Texture2D" path="res://assets/textures/entities/alex_sheet.png" id="7_alex"]
-[ext_resource type="Texture2D" path="res://assets/textures/entities/ari_sheet.png" id="8_ari"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/diamond.png" id="9_dia"]
+[ext_resource type="Script" uid="uid://22qrf61pcwq0" path="res://scripts/ui/main_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://c0r6bhscf5j6m" path="res://assets/textures/blocks/dirt.png" id="2_dirt"]
+[ext_resource type="Texture2D" uid="uid://bmebxjiaiwcrl" path="res://assets/textures/entities/steve_sheet.png" id="3_steve"]
+[ext_resource type="Texture2D" uid="uid://6t2fqiurss16" path="res://assets/textures/items/wooden_sword.png" id="4_sword"]
+[ext_resource type="Texture2D" uid="uid://jqkeo5ma7x5i" path="res://assets/textures/items/bow_standby.png" id="5_bow"]
+[ext_resource type="Texture2D" uid="uid://c0ipj58ahfdse" path="res://assets/textures/entities/creeper_sheet.png" id="6_creeper"]
+[ext_resource type="Texture2D" uid="uid://b78hu37bqrmxt" path="res://assets/textures/entities/alex_sheet.png" id="7_alex"]
+[ext_resource type="Texture2D" uid="uid://c33hl8bspwao" path="res://assets/textures/entities/ari_sheet.png" id="8_ari"]
+[ext_resource type="Texture2D" uid="uid://b2cukwsm5k8je" path="res://assets/textures/items/diamond.png" id="9_dia"]
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_panel.tscn" id="10_shop"]
+[ext_resource type="FontFile" uid="uid://bvc2focq78nj0" path="res://font/unifont.otf" id="11_ayp64"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="11_settings"]
-[ext_resource type="Texture2D" path="res://assets/textures/entities/efe_sheet.png" id="12_efe"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/anvil.png" id="14_anvil"]
-[ext_resource type="Texture2D" path="res://assets/textures/items/netherite_sword.png" id="15_netherite_sword"]
+[ext_resource type="Texture2D" uid="uid://cr8oj0t86axid" path="res://assets/textures/entities/efe_sheet.png" id="12_efe"]
+[ext_resource type="Texture2D" uid="uid://b6ghqgoog1vjs" path="res://assets/textures/items/compass_arrow.png" id="13_pw24t"]
+[ext_resource type="Texture2D" uid="uid://cfhtcq0m8wpgu" path="res://assets/textures/items/anvil.png" id="14_anvil"]
+[ext_resource type="Texture2D" uid="uid://dwv2lsechfw8a" path="res://assets/textures/items/chest.png" id="15_5dct7"]
+[ext_resource type="Texture2D" uid="uid://clttnf71vh6so" path="res://assets/textures/items/netherite_sword.png" id="15_netherite_sword"]
+[ext_resource type="PackedScene" uid="uid://cficm7tnvdoqs" path="res://scenes/ui/lobby_panel.tscn" id="16_lobby"]
+[ext_resource type="Texture2D" uid="uid://bjgrk2vav5v61" path="res://assets/textures/items/totem.png" id="16_qilvv"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_steve"]
 atlas = ExtResource("3_steve")
@@ -35,7 +40,7 @@ region = Rect2(0, 0, 24, 24)
 atlas = ExtResource("6_creeper")
 region = Rect2(0, 0, 24, 24)
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=1372248519]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -44,7 +49,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="DirtBg" type="TextureRect" parent="."]
+[node name="DirtBg" type="TextureRect" parent="." unique_id=1315775922]
 modulate = Color(0.32, 0.32, 0.34, 1)
 texture_filter = 1
 layout_mode = 1
@@ -55,7 +60,7 @@ scale = Vector2(3, 3)
 texture = ExtResource("2_dirt")
 stretch_mode = 1
 
-[node name="TopBar" type="HBoxContainer" parent="."]
+[node name="TopBar" type="HBoxContainer" parent="." unique_id=1602177847]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
@@ -68,14 +73,14 @@ grow_horizontal = 0
 theme_override_constants/separation = 8
 alignment = 2
 
-[node name="DiaIcon" type="TextureRect" parent="TopBar"]
+[node name="DiaIcon" type="TextureRect" parent="TopBar" unique_id=679423792]
 texture_filter = 1
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 texture = ExtResource("9_dia")
 stretch_mode = 5
 
-[node name="DiamondsLabel" type="Label" parent="TopBar"]
+[node name="DiamondsLabel" type="Label" parent="TopBar" unique_id=1760605041]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.96, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -83,7 +88,7 @@ theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 20
 text = "0 钻石"
 
-[node name="CenterBox" type="CenterContainer" parent="."]
+[node name="CenterBox" type="CenterContainer" parent="." unique_id=254010667]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -91,136 +96,146 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="CenterBox"]
-custom_minimum_size = Vector2(780, 450)
+[node name="Panel" type="PanelContainer" parent="CenterBox" unique_id=2054807446]
+custom_minimum_size = Vector2(960, 450)
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="CenterBox/Panel"]
+[node name="VBox" type="VBoxContainer" parent="CenterBox/Panel" unique_id=236724868]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="PreviewRow" type="HBoxContainer" parent="CenterBox/Panel/VBox"]
+[node name="PreviewRow" type="HBoxContainer" parent="CenterBox/Panel/VBox" unique_id=1001804056]
 layout_mode = 2
 theme_override_constants/separation = 18
 alignment = 1
 
-[node name="SwordIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="SwordIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=881919300]
 texture_filter = 1
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 texture = ExtResource("4_sword")
 stretch_mode = 5
 
-[node name="SteveIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="SteveIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=714120341]
 texture_filter = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 texture = SubResource("AtlasTexture_steve")
 stretch_mode = 5
 
-[node name="AlexIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="AlexIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=742903246]
 texture_filter = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 texture = SubResource("AtlasTexture_alex")
 stretch_mode = 5
 
-[node name="AriIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="AriIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=37651925]
 texture_filter = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 texture = SubResource("AtlasTexture_ari")
 stretch_mode = 5
 
-[node name="EfeIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="EfeIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=942542146]
 texture_filter = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 texture = SubResource("AtlasTexture_efe")
 stretch_mode = 5
 
-[node name="BowIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="BowIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=983915523]
 texture_filter = 1
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 texture = ExtResource("5_bow")
 stretch_mode = 5
 
-[node name="CreeperIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow"]
+[node name="CreeperIcon" type="TextureRect" parent="CenterBox/Panel/VBox/PreviewRow" unique_id=919870413]
+visible = false
 texture_filter = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 texture = SubResource("AtlasTexture_creeper")
 stretch_mode = 5
 
-[node name="TitleLabel" type="Label" parent="CenterBox/Panel/VBox"]
+[node name="TitleLabel" type="Label" parent="CenterBox/Panel/VBox" unique_id=2138853304]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.96, 0.35, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 48
+theme_override_fonts/font = ExtResource("11_ayp64")
+theme_override_font_sizes/font_size = 54
 text = "我的世界 幸存者"
 horizontal_alignment = 1
 
-[node name="SubTitle" type="Label" parent="CenterBox/Panel/VBox"]
+[node name="SubTitle" type="Label" parent="CenterBox/Panel/VBox" unique_id=1037970226]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 18
-text = "标准模式 20 分钟完整 MC 昼夜，击败凋灵（通关 +5 钻石）"
 horizontal_alignment = 1
 
-[node name="ModeRow" type="HBoxContainer" parent="CenterBox/Panel/VBox"]
+[node name="ModeRow" type="HBoxContainer" parent="CenterBox/Panel/VBox" unique_id=1259229121]
 layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="NormalModeBtn" type="Button" parent="CenterBox/Panel/VBox/ModeRow"]
+[node name="NormalModeBtn" type="Button" parent="CenterBox/Panel/VBox/ModeRow" unique_id=662517143]
 custom_minimum_size = Vector2(235, 38)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "✓ 标准模式（20分钟昼夜）"
+text = "标准模式（20分钟昼夜）"
 
-[node name="FastModeBtn" type="Button" parent="CenterBox/Panel/VBox/ModeRow"]
+[node name="FastModeBtn" type="Button" parent="CenterBox/Panel/VBox/ModeRow" unique_id=1719719352]
 custom_minimum_size = Vector2(235, 38)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "快速模式（10分钟双倍速）"
 
-[node name="BtnRow" type="HBoxContainer" parent="CenterBox/Panel/VBox"]
+[node name="BtnRow" type="HBoxContainer" parent="CenterBox/Panel/VBox" unique_id=1130393962]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="StartButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow"]
+[node name="StartButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow" unique_id=1231997527]
 custom_minimum_size = Vector2(180, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "开始生存"
 icon = ExtResource("15_netherite_sword")
 
-[node name="ShopButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow"]
+[node name="LobbyButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow" unique_id=2061428787]
+custom_minimum_size = Vector2(170, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "局域网联机"
+icon = ExtResource("13_pw24t")
+
+[node name="ShopButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow" unique_id=1701949622]
 custom_minimum_size = Vector2(180, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "铁匠铺商店"
 icon = ExtResource("14_anvil")
 
-[node name="SettingsButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow"]
+[node name="SettingsButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow" unique_id=562796692]
 custom_minimum_size = Vector2(155, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "选项设置"
+icon = ExtResource("15_5dct7")
 
-[node name="QuitButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow"]
+[node name="QuitButton" type="Button" parent="CenterBox/Panel/VBox/BtnRow" unique_id=250918673]
 custom_minimum_size = Vector2(135, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = "退出游戏"
+icon = ExtResource("16_qilvv")
 
-[node name="VersionLabel" type="Label" parent="."]
+[node name="VersionLabel" type="Label" parent="." unique_id=1145215688]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
@@ -236,6 +251,9 @@ theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 14
 text = "v0.0.1"
 
-[node name="ShopPanel" parent="." instance=ExtResource("10_shop")]
+[node name="ShopPanel" parent="." unique_id=1885082843 instance=ExtResource("10_shop")]
 
-[node name="SettingsPanel" parent="." instance=ExtResource("11_settings")]
+[node name="SettingsPanel" parent="." unique_id=1891730880 instance=ExtResource("11_settings")]
+
+[node name="LobbyPanel" parent="." unique_id=2028883428 instance=ExtResource("16_lobby")]
+visible = false

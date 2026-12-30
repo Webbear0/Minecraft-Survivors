@@ -23,6 +23,10 @@ func _ready() -> void:
 	_aura_area = Area2D.new()
 	_aura_area.collision_layer = GameState.LAYER_PLAYER_PROJECTILE
 	_aura_area.collision_mask = GameState.LAYER_ENEMY
+	if visual_only:
+		_aura_area.collision_layer = 0
+		_aura_area.collision_mask = 0
+		_aura_area.monitoring = false
 	var col := CollisionShape2D.new()
 	_aura_shape = CircleShape2D.new()
 	_aura_shape.radius = RADII[0]
@@ -55,6 +59,10 @@ func _create_orb_node() -> Area2D:
 	var area := Area2D.new()
 	area.collision_layer = GameState.LAYER_PLAYER_PROJECTILE
 	area.collision_mask = GameState.LAYER_ENEMY
+	if visual_only:
+		area.collision_layer = 0
+		area.collision_mask = 0
+		area.monitoring = false
 	var col := CollisionShape2D.new()
 	var shp := CircleShape2D.new()
 	shp.radius = 11.5
@@ -107,16 +115,17 @@ func _update_orbiting_rods(_delta: float) -> void:
 			spr.rotation = -PI * 0.25 + float(pose["sway"])
 			spr.scale = Vector2(sc, sc)
 			spr.modulate = Color(br, br, br, 1.0)
-		for body in orb.get_overlapping_bodies():
-			if not is_instance_valid(body) or (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
-				continue
-			var iid: int = body.get_instance_id()
-			if float(_orb_hit_cooldowns.get(iid, -1.0)) > now_t:
-				continue
-			_orb_hit_cooldowns[iid] = now_t + 0.30
-			if body.has_method("take_damage"):
-				var push: Vector2 = (body.global_position - global_position).normalized() * 72.0
-				body.take_damage(orb_dmg, push, Color(1.0, 0.72, 0.24), "melee")
+		if not visual_only:
+			for body in orb.get_overlapping_bodies():
+				if not is_instance_valid(body) or (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
+					continue
+				var iid: int = body.get_instance_id()
+				if float(_orb_hit_cooldowns.get(iid, -1.0)) > now_t:
+					continue
+				_orb_hit_cooldowns[iid] = now_t + 0.30
+				if body.has_method("take_damage"):
+					var push: Vector2 = (body.global_position - global_position).normalized() * 72.0
+					body.take_damage(orb_dmg, push, Color(1.0, 0.72, 0.24), "melee")
 
 	if _orb_hit_cooldowns.size() > 64:
 		var clean: Dictionary = {}
@@ -128,10 +137,12 @@ func _update_orbiting_rods(_delta: float) -> void:
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
+	if visual_only:
+		return false
 	if _aura_area == null:
 		return false
 	var bodies: Array[Node2D] = _aura_area.get_overlapping_bodies()

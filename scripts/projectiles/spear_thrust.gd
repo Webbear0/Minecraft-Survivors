@@ -11,6 +11,7 @@ var knockback_force: float = 85.0
 var burn_duration: float = 0.0
 var burn_dps: int = 4
 var is_dash_strike: bool = false
+var visual_only: bool = false
 var thrust_color: Color = Color(0.85, 0.92, 1.0)
 
 var _tex: Texture2D = null
@@ -59,8 +60,10 @@ func steer_direction(new_dir: Vector2) -> void:
 
 
 func _ready() -> void:
-	collision_layer = GameState.LAYER_PLAYER_PROJECTILE
-	collision_mask = GameState.LAYER_ENEMY
+	collision_layer = 0 if visual_only else GameState.LAYER_PLAYER_PROJECTILE
+	collision_mask = 0 if visual_only else GameState.LAYER_ENEMY
+	if visual_only:
+		monitoring = false
 	z_index = 12
 
 	_col_shape = CollisionShape2D.new()
@@ -83,11 +86,14 @@ func _ready() -> void:
 	_sprite.position = Vector2(reach * 0.40, 0.0)
 	add_child(_sprite)
 
-	body_entered.connect(_on_body_entered)
-	call_deferred("_check_initial_overlaps")
+	if not visual_only:
+		body_entered.connect(_on_body_entered)
+		call_deferred("_check_initial_overlaps")
 
 
 func _check_initial_overlaps() -> void:
+	if visual_only:
+		return
 	for body in get_overlapping_bodies():
 		_on_body_entered(body)
 
@@ -129,6 +135,8 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if visual_only:
+		return
 	if (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
 		return
 	var id: int = body.get_instance_id()

@@ -1,3 +1,15 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Local export/build artifacts
+/build/
+/export/
+*.exe
+*.pck
+*.log
+*.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db

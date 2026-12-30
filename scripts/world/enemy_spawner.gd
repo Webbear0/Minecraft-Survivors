@@ -14,6 +14,9 @@ const TREASURE_CHEST_SCENE: PackedScene = preload("res://scenes/pickups/treasure
 const SPAWN_RING_MIN: float = 225.0
 const SPAWN_RING_MAX: float = 275.0
 const ARENA_BOUND: float = GameState.ARENA_PLAYABLE_BOUND
+const COOP_HP_MULT: float = 1.55
+const COOP_CAP_MULT: float = 1.25
+const MAX_ENEMIES_HARD_CAP: int = 150
 
 const VARIANT_SPECS: Dictionary = {
 	"zombie": {"scene": "zombie", "sheet": "res://assets/textures/entities/zombie_sheet.png", "max_hp": 22, "move_speed": 36.0, "contact_damage": 2, "xp_drop": 2, "burns_in_daylight": true},
@@ -49,19 +52,26 @@ var _player: Node2D = null
 var _enemies_container: Node = null
 
 
+func _is_coop_host() -> bool:
+	return NetworkManager.is_online and NetworkManager.is_host and NetworkManager.remote_peer_id == 2 and GameState.player_configs.size() > 1
+
+
 func _ready() -> void:
-	_player = get_tree().get_first_node_in_group("player") as Node2D
+	_player = GameState.get_nearest_alive_player(Vector2.ZERO)
 	_enemies_container = get_tree().get_first_node_in_group("enemies_container")
 
 
 func _process(delta: float) -> void:
+	if NetworkManager.is_online and not NetworkManager.is_host:
+		return
 	if GameState.is_game_over or GameState.boss_victory_pending:
 		return
 	if GameState.enemy_freeze_timer > 0.0:
 		return
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player") as Node2D
-		return
+	if _player == null or not is_instance_valid(_player) or not GameState.is_player_alive(GameState.get_player_peer_id(_player)):
+		_player = GameState.get_nearest_alive_player(Vector2.ZERO)
+		if _player == null:
+			return
 	if _enemies_container == null:
 		_enemies_container = get_tree().get_first_node_in_group("enemies_container")
 		return
@@ -77,7 +87,10 @@ func _process(delta: float) -> void:
 			raw_interval *= 0.72
 		_spawn_timer = 1.05 if GameState.boss_active else raw_interval
 		var current_count: int = get_tree().get_nodes_in_group("enemy").size()
-		var cap: int = 38 if GameState.boss_active else (cfg["cap"] as int)
+		var base_cap: int = 38 if GameState.boss_active else (cfg["cap"] as int)
+		var cap: int = base_cap
+		if _is_coop_host():
+			cap = mini(MAX_ENEMIES_HARD_CAP, int(round(float(base_cap) * COOP_CAP_MULT)))
 		if current_count < cap:
 			var raw_batch: int = 1 if GameState.boss_active else (cfg["batch"] as int)
 			var batch: int = mini(raw_batch, cap - current_count)
@@ -161,14 +174,16 @@ func _spawn_weighted(weights: Dictionary, hp_mult: float) -> void:
 	enemy.global_position = _pick_ring_pos()
 	_enemies_container.add_child(enemy)
 	enemy.configure_variant(spec)
-	enemy.apply_wave_scaling(hp_mult)
+	enemy.apply_wave_scaling(hp_mult * (COOP_HP_MULT if _is_coop_host() else 1.0))
+	NetworkManager.register_host_enemy(enemy, key)
 
 
 func _spawn_iron_golem_elite(hp_mult: float) -> void:
 	var golem: EnemyBase = IRON_GOLEM_SCENE.instantiate() as EnemyBase
 	golem.global_position = _pick_ring_pos()
 	_enemies_container.add_child(golem)
-	golem.apply_wave_scaling(hp_mult)
+	golem.apply_wave_scaling(hp_mult * (COOP_HP_MULT if _is_coop_host() else 1.0))
+	NetworkManager.register_host_enemy(golem, "iron_golem")
 	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -24), "铁傀儡现身巡逻（打伤将激怒 · 击败掉宝箱）", Color(0.88, 0.92, 0.98), "res://assets/textures/items/iron_ingot.png")
 
 
@@ -192,8 +207,9 @@ func _spawn_creeper_squad(hp_mult: float) -> void:
 			"elite_diamond_reward": 0,
 			"show_hp_bar": true,
 		})
-		c.apply_wave_scaling(hp_mult)
+		c.apply_wave_scaling(hp_mult * (COOP_HP_MULT if _is_coop_host() else 1.0))
 		c.died.connect(_on_creeper_squad_member_died)
+		NetworkManager.register_host_enemy(c, "creeper_squad")
 	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -26), "苦力怕精英小队（5只）来袭！全灭必掉宝箱", Color(0.45, 1.0, 0.45), "res://assets/textures/items/gunpowder.png")
 
 
@@ -209,7 +225,8 @@ func _spawn_witch_elite(hp_mult: float) -> void:
 	var witch: EnemyBase = WITCH_SCENE.instantiate() as EnemyBase
 	witch.global_position = _pick_ring_pos()
 	_enemies_container.add_child(witch)
-	witch.apply_wave_scaling(maxf(1.0, hp_mult * 0.85))
+	witch.apply_wave_scaling(maxf(1.0, hp_mult * 0.85) * (COOP_HP_MULT if _is_coop_host() else 1.0))
+	NetworkManager.register_host_enemy(witch, "witch")
 	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -26), "正午强敌【女巫】降临！小心范围毒药水", Color(0.90, 0.45, 1.0), "res://assets/textures/items/splash_potion_poison.png")
 
 
@@ -234,8 +251,9 @@ func _spawn_enderman_squad(hp_mult: float) -> void:
 			"elite_diamond_reward": 0,
 			"show_hp_bar": true,
 		})
-		em.apply_wave_scaling(maxf(1.0, hp_mult * 0.85))
+		em.apply_wave_scaling(maxf(1.0, hp_mult * 0.85) * (COOP_HP_MULT if _is_coop_host() else 1.0))
 		em.died.connect(_on_enderman_squad_member_died)
+		NetworkManager.register_host_enemy(em, "enderman_squad")
 	GameState.spawn_floating_notice.emit(_player.global_position + Vector2(0, -26), "末影人精英小队（5只）来袭！全灭必掉宝箱", Color(0.85, 0.42, 1.0), "res://assets/textures/items/ender_pearl.png")
 
 
@@ -262,9 +280,11 @@ func _grant_squad_chest(drop_pos: Vector2, banner: String, icon_path: String) ->
 
 
 func _spawn_wither_boss() -> void:
-	var boss: CharacterBody2D = WITHER_BOSS_SCENE.instantiate() as CharacterBody2D
+	var boss = WITHER_BOSS_SCENE.instantiate()
 	boss.global_position = _pick_ring_pos()
 	_enemies_container.add_child(boss)
+	boss.apply_wave_scaling(COOP_HP_MULT if _is_coop_host() else 1.0)
+	NetworkManager.register_host_enemy(boss, "wither_boss")
 	GameState.boss_active = true
 	GameState.boss_spawned.emit(boss)
 	AudioManager.play("wither_spawn", -4.0, 1.0, 0.02)

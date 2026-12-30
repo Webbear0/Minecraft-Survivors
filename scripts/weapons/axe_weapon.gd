@@ -15,18 +15,18 @@ const THROWN_RANGES: Array[float] = [165.0, 180.0, 195.0, 210.0, 228.0]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	var tier: Dictionary = GameState.get_axe_tier_info(weapon_level)
-	var eff_mult: float = 0.72 if GameState.has_enchant("axe", "efficiency") else 1.0
-	return COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * GameState.cooldown_mult * eff_mult
+	var tier: Dictionary = GameState.get_axe_tier_info(weapon_level, owner_peer_id)
+	var eff_mult: float = 0.72 if owner_has_enchant("axe", "efficiency") else 1.0
+	return COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * get_owner_cooldown_mult() * eff_mult
 
 
 func _try_fire() -> bool:
 	var idx: int = mini(weapon_level - 1, MELEE_DAMAGES.size() - 1)
-	var tier: Dictionary = GameState.get_axe_tier_info(weapon_level)
+	var tier: Dictionary = GameState.get_axe_tier_info(weapon_level, owner_peer_id)
 	var bonus: float = float(tier.get("dmg_bonus", 0))
 	var tex: Texture2D = load(tier["icon"] as String)
-	var has_fire: bool = GameState.has_enchant("axe", "fire_aspect")
-	var has_kb: bool = GameState.has_enchant("axe", "knockback")
+	var has_fire: bool = owner_has_enchant("axe", "fire_aspect")
+	var has_kb: bool = owner_has_enchant("axe", "knockback")
 	var kb_mult: float = 2.1 if has_kb else 1.0
 	var b_dur: float = 3.0 if has_fire else 0.0
 	var col: Color = Color(1.0, 0.54, 0.22) if has_fire else (tier["color"] as Color)
@@ -48,12 +48,19 @@ func _try_fire() -> bool:
 		return false
 
 	var melee_dmg: int = calc_damage(MELEE_DAMAGES[idx] + bonus)
-	var melee_rad: float = calc_area(MELEE_RADII[idx] + (4.0 if (GameState.has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0))
+	var melee_rad: float = calc_area(MELEE_RADII[idx] + (4.0 if (owner_has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0))
 	var slash: Area2D = SLASH_SCENE.instantiate()
 	slash.global_position = global_position + melee_dir * 4.0
 	slash.setup(melee_dir, melee_dmg, melee_rad, false, tex, col, 78.0, 145.0 * kb_mult, b_dur, 4)
 	container.add_child(slash)
 	AudioManager.play("sweep", -6.0, 0.92, 0.08)
+	NetworkManager.send_weapon_visual("slash", {
+		"owner_peer_id": owner_peer_id,
+		"x": slash.global_position.x, "y": slash.global_position.y,
+		"dir_x": melee_dir.x, "dir_y": melee_dir.y,
+		"radius": melee_rad, "half_angle": 78.0,
+		"texture": tex.resource_path, "color": col,
+	}, "sweep", -6.0, 0.92, 0.08)
 
 	# 2. 结合远程：朝附近敌人顺手投掷旋转穿透飞斧补刀
 	if far_target != null:
@@ -69,13 +76,29 @@ func _try_fire() -> bool:
 			axe.global_position = global_position + d * 8.0
 			axe.setup(d, thrown_dmg, rng_dist, 240.0, 0.92, tex, col, 70.0 * kb_mult, b_dur, 4)
 			container.add_child(axe)
+			if i == 0:
+				NetworkManager.send_weapon_visual("axe", {
+					"owner_peer_id": owner_peer_id,
+					"x": axe.global_position.x, "y": axe.global_position.y,
+					"dir_x": d.x, "dir_y": d.y,
+					"range": rng_dist, "speed": 240.0, "scale": 0.92,
+					"texture": tex.resource_path, "color": col,
+				}, "throw", -9.0, 1.05, 0.08)
+			else:
+				NetworkManager.send_weapon_visual("axe", {
+					"owner_peer_id": owner_peer_id,
+					"x": axe.global_position.x, "y": axe.global_position.y,
+					"dir_x": d.x, "dir_y": d.y,
+					"range": rng_dist, "speed": 240.0, "scale": 0.92,
+					"texture": tex.resource_path, "color": col,
+				})
 		AudioManager.play("throw", -9.0, 1.05, 0.08)
 
 	return true
 
 
 func _get_facing_dir() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player")
+	var player: Node2D = get_owner_player()
 	if player != null and player.get("facing_dir") != null:
 		var fd: Vector2 = player.get("facing_dir") as Vector2
 		if fd.length_squared() > 0.01:

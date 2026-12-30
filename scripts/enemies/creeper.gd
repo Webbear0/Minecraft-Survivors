@@ -175,6 +175,8 @@ func _detonate() -> void:
 	var radius: float = base_rad * (1.15 if is_elite else 1.0)
 	var p_dmg: int = (CHARGED_PLAYER_DAMAGE if is_charged else EXPLOSION_PLAYER_DAMAGE) + (2 if (is_elite and is_charged) else (1 if is_elite else 0))
 	var e_dmg: int = CHARGED_ENEMY_DAMAGE if is_charged else EXPLOSION_ENEMY_DAMAGE
+	if NetworkManager.is_online and NetworkManager.is_host and net_id > 0:
+		NetworkManager.notify_creeper_explosion(net_id, global_position, radius, is_charged)
 	AudioManager.play("explode", -1.0 if is_charged else -2.0, 0.88 if is_charged else 1.0, 0.08)
 	GameState.trigger_camera_shake.emit(11.5 if is_charged else 8.5)
 
@@ -193,10 +195,10 @@ func _detonate() -> void:
 			wave.setup(radius)
 
 	var r2: float = radius * radius
-	if _player != null and is_instance_valid(_player):
-		if global_position.distance_squared_to(_player.global_position) <= r2:
-			if _player.has_method("apply_explosion_damage"):
-				_player.apply_explosion_damage(p_dmg, global_position)
+	for hit_player: Node2D in GameState.get_all_alive_players():
+		if global_position.distance_squared_to(hit_player.global_position) <= r2:
+			if hit_player.has_method("apply_explosion_damage"):
+				hit_player.apply_explosion_damage(p_dmg, global_position)
 
 	# 爆炸同时伤及并炸飞周围其它怪物
 	for enemy in get_tree().get_nodes_in_group("enemy"):

@@ -13,6 +13,9 @@ const TORCH_TEX: Texture2D = preload("res://assets/textures/blocks/torch_on.png"
 
 var hp: int = 10
 var is_dead: bool = false
+var net_id: int = 0
+var _network_mirror: bool = false
+var _network_dynamic: bool = false
 var _flash_timer: float = 0.0
 var _glow_phase: float = 0.0
 var _torch_light: PointLight2D = null
@@ -30,6 +33,17 @@ func _ready() -> void:
 	add_to_group("destructible")
 	_glow_phase = randf() * TAU
 	_apply_kind()
+
+
+func configure_network(p_net_id: int, host_authority: bool, dynamic_spawn: bool = false) -> void:
+	net_id = p_net_id
+	_network_dynamic = dynamic_spawn
+	_network_mirror = NetworkManager.is_online and not host_authority
+	if _network_mirror:
+		collision_layer = 0
+		collision_mask = 0
+		set_deferred("collision_layer", 0)
+		set_deferred("collision_mask", 0)
 
 
 func _apply_kind() -> void:
@@ -73,7 +87,7 @@ func _draw() -> void:
 
 
 func take_damage(amount: int, _knockback: Vector2 = Vector2.ZERO, _color: Color = Color.WHITE, _dmg_kind: String = "melee") -> bool:
-	if is_dead:
+	if is_dead or _network_mirror:
 		return false
 	hp -= amount
 	_flash_timer = 0.10
@@ -88,7 +102,18 @@ func _break_open() -> void:
 	is_dead = true
 	set_deferred("collision_layer", 0)
 	AudioManager.play("wood_break", -6.0, 0.9, 0.08)
+	if NetworkManager.is_online and NetworkManager.is_host and net_id > 0:
+		NetworkManager.notify_prop_broken(net_id)
 	call_deferred("_drop_loot")
+	queue_free()
+
+
+func apply_network_break() -> void:
+	if is_dead or not _network_mirror:
+		return
+	is_dead = true
+	set_deferred("collision_layer", 0)
+	AudioManager.play("wood_break", -6.0, 0.9, 0.08)
 	queue_free()
 
 

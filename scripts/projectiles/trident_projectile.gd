@@ -13,6 +13,7 @@ var knockback_force: float = 78.0
 var lightning_chance: float = 0.0
 var lightning_damage: int = 0
 var tint_color: Color = Color.WHITE
+var visual_only: bool = false
 
 var _traveled: float = 0.0
 var _returning: bool = false
@@ -36,8 +37,10 @@ func setup(origin_owner: Node2D, dir: Vector2, p_speed: float, p_range: float, d
 
 
 func _ready() -> void:
-	collision_layer = GameState.LAYER_PLAYER_PROJECTILE
-	collision_mask = GameState.LAYER_ENEMY
+	collision_layer = 0 if visual_only else GameState.LAYER_PLAYER_PROJECTILE
+	collision_mask = 0 if visual_only else GameState.LAYER_ENEMY
+	if visual_only:
+		monitoring = false
 	z_index = 6
 
 	var col := CollisionShape2D.new()
@@ -55,7 +58,8 @@ func _ready() -> void:
 	_sprite.rotation = direction.angle() + deg_to_rad(45.0)
 	add_child(_sprite)
 
-	body_entered.connect(_on_body_entered)
+	if not visual_only:
+		body_entered.connect(_on_body_entered)
 
 
 func _physics_process(delta: float) -> void:
@@ -90,6 +94,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if visual_only:
+		return
 	if not is_instance_valid(body) or body.get("is_dead") == true:
 		return
 	if not body.is_in_group("enemy") and not body.is_in_group("destructible"):

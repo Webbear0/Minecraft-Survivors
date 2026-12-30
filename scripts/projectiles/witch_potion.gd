@@ -9,6 +9,7 @@ var impact_damage: int = 4
 var radius: float = 34.0
 var fly_time: float = 0.72
 var puddle_duration: float = 2.6
+var visual_only: bool = false
 
 var _fly_elapsed: float = 0.0
 var _landed: bool = false
@@ -111,19 +112,29 @@ func _on_land() -> void:
 		effects.add_child(wave)
 		wave.setup(radius, Color(0.98, 0.18, 0.32), Color(0.88, 0.26, 0.92))
 
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player != null and is_instance_valid(player):
-		if global_position.distance_squared_to(player.global_position) <= radius * radius:
-			if player.has_method("apply_explosion_damage"):
-				player.apply_explosion_damage(impact_damage, global_position)
-			if not GameState.has_enchant("armor", "blast_prot"):
-				GameState.apply_poison(4.0, 1)
+	if not visual_only:
+		for player: Node2D in GameState.get_all_alive_players():
+			if global_position.distance_squared_to(player.global_position) <= radius * radius:
+				if player.has_method("apply_explosion_damage"):
+					player.apply_explosion_damage(impact_damage, global_position)
+				_apply_poison_to_player(player, 4.0)
 
 
 func _check_player_in_puddle() -> void:
-	if GameState.has_enchant("armor", "blast_prot"):
+	if visual_only:
 		return
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player != null and is_instance_valid(player):
+	for player: Node2D in GameState.get_all_alive_players():
 		if global_position.distance_squared_to(player.global_position) <= radius * radius:
-			GameState.apply_poison(3.0, 1)
+			_apply_poison_to_player(player, 3.0)
+
+
+func _apply_poison_to_player(player: Node2D, duration: float) -> void:
+	var peer_id: int = GameState.get_player_peer_id(player)
+	if not GameState.is_player_alive(peer_id):
+		return
+	var previous_scope: int = GameState.get_active_peer_scope()
+	if previous_scope != peer_id:
+		GameState.set_active_peer_scope(peer_id)
+	if not GameState.has_enchant("armor", "blast_prot"):
+		GameState.apply_poison(duration, 1)
+	GameState.set_active_peer_scope(previous_scope)

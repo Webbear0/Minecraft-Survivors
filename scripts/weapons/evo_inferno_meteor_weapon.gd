@@ -7,7 +7,7 @@ const COOLDOWN: float = 0.82
 
 
 func _get_cooldown() -> float:
-	return COOLDOWN * GameState.cooldown_mult
+	return COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -55,3 +55,11 @@ func _launch_meteor(dest: Vector2, dmg: int, rad: float, ember_dmg: int) -> void
 	fb.setup(dir, dmg, rad, 2.4, ember_dmg, true)
 	container.add_child(fb)
 	AudioManager.play("fireball", -8.0, 0.88, 0.08)
+	NetworkManager.send_weapon_visual("fireball", {
+		"owner_peer_id": owner_peer_id,
+		"x": fb.global_position.x, "y": fb.global_position.y,
+		"dir_x": dir.x, "dir_y": dir.y,
+		"speed": 290.0, "radius": rad, "ember_dur": 2.4,
+		"is_meteor": true,
+		"stop_distance": maxf(4.0, (dest - fb.global_position).length()),
+	}, "fireball", -8.0, 0.88, 0.08)

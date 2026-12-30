@@ -8,6 +8,7 @@ var _pull_speed: float = 0.0
 var _collected: bool = false
 var _anim_time: float = 0.0
 var _bob_phase: float = 0.0
+var net_id: int = 0
 
 @onready var sprite: Sprite2D = $Sprite2D
 
@@ -16,12 +17,25 @@ func _ready() -> void:
 	add_to_group("xp_orb")
 	_bob_phase = randf() * TAU
 	_update_visual()
+	if NetworkManager.is_online and NetworkManager.is_host:
+		call_deferred("_register_network_pickup")
+
+
+func _register_network_pickup() -> void:
+	if net_id > 0 or not NetworkManager.is_online or not NetworkManager.is_host:
+		return
+	NetworkManager.register_host_pickup(self, "xp_orb", xp_value)
 
 
 func setup(value: int) -> void:
 	xp_value = value
 	if is_inside_tree():
 		_update_visual()
+	if NetworkManager.is_online and NetworkManager.is_host:
+		if net_id > 0:
+			NetworkManager.notify_pickup_xp_changed(net_id, xp_value)
+		elif is_inside_tree():
+			_register_network_pickup()
 
 
 func _update_visual() -> void:
@@ -49,20 +63,28 @@ func _process(delta: float) -> void:
 		sprite.position.y = sin(_bob_phase) * 1.5
 
 
-func start_magnet(target: Node2D) -> void:
-	if _collected or _magnet_target != null:
+func start_magnet(target: Node2D, force: bool = false) -> void:
+	if _collected or target == null:
+		return
+	if _magnet_target != null and not force:
 		return
 	_magnet_target = target
 	_pull_speed = -45.0  # 先微弱外弹一瞬间再回吸，提升拾取手感
+	if net_id > 0 and NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_pickup_magnet(net_id, GameState.get_player_peer_id(target))
 
 
-func collect() -> void:
+func collect(_collector_peer_id: int = 1) -> void:
 	if _collected:
 		return
+	if NetworkManager.is_online and not NetworkManager.is_host:
+		return
 	_collected = true
+	if net_id > 0 and NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_pickup_removed(net_id, "xp_orb")
 	remove_from_group("xp_orb")
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
 	AudioManager.play("orb", -10.0, 1.0, 0.14)
-	GameState.add_xp(xp_value)
+	GameState.add_xp(xp_value, _collector_peer_id)
 	queue_free()

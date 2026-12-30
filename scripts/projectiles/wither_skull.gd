@@ -8,6 +8,7 @@ var direction: Vector2 = Vector2.RIGHT
 var speed: float = 115.0
 var damage: int = 3
 var life_time: float = 4.2
+var visual_only: bool = false
 var _pulse_time: float = 0.0
 var _exploded: bool = false
 
@@ -16,7 +17,13 @@ var _exploded: bool = false
 
 func _ready() -> void:
 	add_to_group("enemy_attack")
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+		monitorable = false
+	else:
+		body_entered.connect(_on_body_entered)
 
 
 func setup(dir: Vector2, dmg: int = 3, spd: float = 115.0) -> void:
@@ -71,9 +78,8 @@ func _explode_and_free(already_hit_player: bool) -> void:
 		effects.add_child(wave)
 		wave.setup(BLAST_RADIUS, Color(0.68, 0.25, 0.95), Color(0.95, 0.45, 1.0))
 
-	if not already_hit_player:
-		var player := get_tree().get_first_node_in_group("player") as Node2D
-		if player != null and is_instance_valid(player):
+	if not visual_only and not already_hit_player:
+		for player: Node2D in GameState.get_all_alive_players():
 			if global_position.distance_squared_to(player.global_position) <= BLAST_RADIUS * BLAST_RADIUS:
 				if player.has_method("apply_explosion_damage"):
 					player.apply_explosion_damage(damage, global_position)

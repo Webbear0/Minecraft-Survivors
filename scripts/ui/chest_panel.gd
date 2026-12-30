@@ -7,10 +7,17 @@ extends CanvasLayer
 @onready var rewards_row: HBoxContainer = $Root/Center/Panel/VBox/RewardsRow
 @onready var claim_btn: Button = $Root/Center/Panel/VBox/ActionRow/ClaimButton
 @onready var decline_all_btn: Button = $Root/Center/Panel/VBox/ActionRow/DeclineAllButton
+@onready var timer_label: Label = $Root/Center/Panel/VBox/TimerLabel
 
 var _input_guard: float = 0.0
 var _rewards: Array = []
 var _card_tweens: Array[Tween] = []
+var _network_mode: bool = false
+var _network_session_id: int = 0
+var _local_peer: int = 1
+var _network_time_left: float = 0.0
+var _action_submitted: bool = false
+var _suspended_for_upgrade: bool = false
 
 
 func _ready() -> void:
@@ -20,12 +27,17 @@ func _ready() -> void:
 	McUiHelper.style_button(decline_all_btn)
 	claim_btn.pressed.connect(_on_claim_pressed)
 	decline_all_btn.pressed.connect(_on_decline_all_pressed)
+	timer_label.visible = false
 	GameState.chest_opened.connect(_on_chest_opened)
 	GameState.game_finished.connect(_on_game_finished)
 
 
 func _on_game_finished(_v: bool) -> void:
 	_kill_card_tweens()
+	_network_mode = false
+	_action_submitted = false
+	_suspended_for_upgrade = false
+	timer_label.visible = false
 	visible = false
 
 
@@ -39,6 +51,11 @@ func _kill_card_tweens() -> void:
 func _process(delta: float) -> void:
 	if visible and _input_guard > 0.0:
 		_input_guard -= delta
+	if visible and _network_mode and not _action_submitted:
+		_network_time_left = maxf(0.0, _network_time_left - delta)
+		timer_label.text = "剩余 %.1f 秒自动全部收下" % _network_time_left
+		if _network_time_left <= 0.0:
+			_finish_network_action("claim")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -57,6 +74,9 @@ func _on_chest_opened(rewards: Array) -> void:
 		GameState.notify_modal_closed("chest")
 		return
 	_input_guard = 0.32
+	_network_mode = false
+	_suspended_for_upgrade = false
+	timer_label.visible = false
 	_rewards = rewards.duplicate()
 	title_label.text = "秘境宝箱开启 · 获得 %d 件宝物！" % _rewards.size()
 	claim_btn.text = "全部收下 (%d) [空格]" % _rewards.size()
@@ -145,6 +165,9 @@ func _build_reward_card(index: int, opt: Dictionary) -> PanelContainer:
 func _on_claim_pressed() -> void:
 	if not visible or _input_guard > 0.0:
 		return
+	if _network_mode:
+		_finish_network_action("claim")
+		return
 	_kill_card_tweens()
 	for reward in _rewards:
 		GameState.apply_upgrade(reward as Dictionary, false)
@@ -155,6 +178,95 @@ func _on_claim_pressed() -> void:
 func _on_decline_all_pressed() -> void:
 	if not visible or _input_guard > 0.0:
 		return
+	if _network_mode:
+		_finish_network_action("decline")
+		return
 	_kill_card_tweens()
 	visible = false
 	GameState.notify_modal_closed("chest")
+
+
+func show_network_chest(session_id: int, rewards: Array, duration: float, local_peer_id: int) -> void:
+	if GameState.is_game_over or rewards.is_empty():
+		return
+	_network_mode = true
+	_network_session_id = session_id
+	_local_peer = local_peer_id
+	_network_time_left = duration
+	_action_submitted = false
+	_suspended_for_upgrade = false
+	_input_guard = 0.30
+	_rewards = rewards.duplicate(true)
+	title_label.text = "秘境宝箱开启 · 获得 %d 件宝物！（独立奖励）" % _rewards.size()
+	timer_label.text = "剩余 %.1f 秒自动全部收下" % _network_time_left
+	timer_label.visible = true
+	claim_btn.text = "全部收下 (%d) [空格]" % _rewards.size()
+	claim_btn.disabled = false
+	decline_all_btn.disabled = false
+	_kill_card_tweens()
+	_rebuild_reward_cards(_rewards)
+	chest_icon.scale = Vector2.ONE
+	visible = true
+	claim_btn.grab_focus()
+	var chest_tween := create_tween()
+	chest_tween.tween_property(chest_icon, "scale", Vector2(1.12, 1.12), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	chest_tween.tween_property(chest_icon, "scale", Vector2.ONE, 0.10)
+	_card_tweens.append(chest_tween)
+
+
+func _finish_network_action(action: String) -> void:
+	if not _network_mode or _action_submitted:
+		return
+	_action_submitted = true
+	claim_btn.disabled = true
+	decline_all_btn.disabled = true
+	if action == "claim" and NetworkManager.is_online and not NetworkManager.is_host:
+		var previous_scope: int = GameState.get_active_peer_scope()
+		GameState.set_active_peer_scope(_local_peer)
+		for reward: Variant in _rewards:
+			if reward is Dictionary:
+				GameState.apply_upgrade(reward as Dictionary, false)
+		GameState.set_active_peer_scope(previous_scope)
+	NetworkManager.submit_chest_action(_network_session_id, action)
+	_kill_card_tweens()
+	_network_mode = false
+	_suspended_for_upgrade = false
+	timer_label.visible = false
+	claim_btn.disabled = false
+	decline_all_btn.disabled = false
+	visible = false
+
+
+func suspend_for_upgrade() -> void:
+	if not _network_mode or _action_submitted or not visible:
+		return
+	_suspended_for_upgrade = true
+	visible = false
+
+
+func resume_after_upgrade() -> void:
+	if not _suspended_for_upgrade:
+		return
+	_suspended_for_upgrade = false
+	if _network_mode and not _action_submitted and not GameState.is_game_over and is_inside_tree():
+		_input_guard = maxf(_input_guard, 0.12)
+		visible = true
+		claim_btn.grab_focus()
+
+
+func dismiss_network_session(session_id: int) -> void:
+	if not _network_mode or _network_session_id != session_id:
+		return
+	_kill_card_tweens()
+	_network_mode = false
+	_suspended_for_upgrade = false
+	_action_submitted = false
+	timer_label.visible = false
+	claim_btn.disabled = false
+	decline_all_btn.disabled = false
+	visible = false
+
+
+func dismiss_current_network_session() -> void:
+	if _network_mode:
+		dismiss_network_session(_network_session_id)

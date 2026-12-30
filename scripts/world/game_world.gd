@@ -3,8 +3,10 @@ extends Node2D
 
 const MAP_HALF_TILES: int = GameState.MAP_HALF_TILES  # 64 -> 128x128 方块竞技场（[-1024, 1024] px）
 const TILE_SIZE: int = GameState.TILE_SIZE
+const DEFAULT_MAP_SEED: int = 20261203
 const FLOATING_TEXT_SCENE: PackedScene = preload("res://scenes/effects/floating_text.tscn")
 const DESTRUCTIBLE_SCENE: PackedScene = preload("res://scenes/world/destructible_prop.tscn")
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 const MAX_FLOATING_TEXTS: int = 45
 const MAX_PROPS: int = 26
 
@@ -26,6 +28,7 @@ const SRC_DANDELION: int = 11
 @onready var decor_layer: TileMapLayer = $DecorLayer
 @onready var obstacle_layer: TileMapLayer = $ObstacleLayer
 @onready var canopy_layer: TileMapLayer = $CanopyLayer
+@onready var players_container: Node2D = $YSortRoot/Players
 @onready var day_night_modulate: CanvasModulate = $DayNightModulate
 @onready var effects_container: Node2D = $Effects
 @onready var hud: CanvasLayer = $HUD
@@ -33,6 +36,8 @@ const SRC_DANDELION: int = 11
 
 var _prop_respawn_timer: float = 40.0
 var _minimap_tex: Texture2D = null
+var _disconnect_dialog: AcceptDialog = null
+var _disconnect_returning: bool = false
 
 
 func _enter_tree() -> void:
@@ -48,16 +53,61 @@ func _ready() -> void:
 
 	GameState.spawn_floating_text.connect(_on_spawn_floating_text)
 	GameState.spawn_floating_notice.connect(_on_spawn_floating_notice)
+	NetworkManager.session_ended.connect(_on_network_session_ended)
 	hud.pause_button_pressed.connect(pause_panel.open_pause)
+	var active_map_seed: int = NetworkManager.map_seed if NetworkManager.is_online else 0
 	_setup_tilemaps()
-	_build_mc_arena()
-	_spawn_initial_props()
+	_build_mc_arena(active_map_seed)
+	_spawn_players()
+	_spawn_initial_props(active_map_seed)
 	_update_day_night_lighting()
+
+
+func _on_network_session_ended(reason: String) -> void:
+	if reason == "" or not is_inside_tree():
+		return
+	if get_tree().current_scene != self:
+		return
+	if GameState.is_game_over:
+		return
+	get_tree().paused = true
+	_show_network_disconnect_dialog(reason)
+
+
+func _show_network_disconnect_dialog(reason: String = "房主已离开房间") -> void:
+	if _disconnect_dialog != null and is_instance_valid(_disconnect_dialog):
+		return
+	var dialog := AcceptDialog.new()
+	dialog.name = "NetworkDisconnectDialog"
+	dialog.title = "联机已结束"
+	dialog.dialog_text = reason if reason != "" else "房主已离开房间"
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(dialog)
+	dialog.get_ok_button().text = "返回主菜单"
+	dialog.exclusive = true
+	dialog.confirmed.connect(_on_disconnect_dialog_confirmed)
+	dialog.canceled.connect(_on_disconnect_dialog_confirmed)
+	dialog.close_requested.connect(_on_disconnect_dialog_confirmed)
+	dialog.popup_centered(Vector2i(440, 170))
+	_disconnect_dialog = dialog
+
+
+func _on_disconnect_dialog_confirmed() -> void:
+	if _disconnect_returning:
+		return
+	_disconnect_returning = true
+	if _disconnect_dialog != null and is_instance_valid(_disconnect_dialog):
+		_disconnect_dialog.queue_free()
+		_disconnect_dialog = null
+	get_tree().paused = false
+	get_tree().call_deferred("change_scene_to_file", "res://scenes/ui/main_menu.tscn")
 
 
 func _process(delta: float) -> void:
 	GameState.update_time(delta)
 	_update_day_night_lighting()
+	if NetworkManager.is_online and not NetworkManager.is_host:
+		return
 	_prop_respawn_timer -= delta
 	if _prop_respawn_timer <= 0.0:
 		_prop_respawn_timer = 40.0
@@ -141,9 +191,27 @@ func _add_tile_source(ts: TileSet, tex_path: String, has_collision: bool) -> int
 	return source_id
 
 
-func _build_mc_arena() -> void:
+func _spawn_players() -> void:
+	for cfg: Dictionary in GameState.get_run_player_configs():
+		var peer_id: int = int(cfg.get("peer_id", GameState.DEFAULT_PEER_ID))
+		var player_data = GameState.get_player_data(peer_id)
+		var character_id: String = str(cfg.get("character_id", player_data.selected_character))
+		if character_id != "":
+			player_data.selected_character = character_id
+		var player: CharacterBody2D = PLAYER_SCENE.instantiate() as CharacterBody2D
+		if player == null:
+			continue
+		player.name = "Player_%d" % peer_id
+		player.set("owner_peer_id", peer_id)
+		player.set_meta("peer_id", peer_id)
+		if NetworkManager.is_online and GameState.player_configs.size() > 1:
+			player.position = Vector2(-28.0 if peer_id == 1 else 28.0, 0.0)
+		players_container.add_child(player)
+
+
+func _build_mc_arena(map_seed: int = 0) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261203
+	rng.seed = map_seed if map_seed != 0 else DEFAULT_MAP_SEED
 
 	for y in range(-MAP_HALF_TILES, MAP_HALF_TILES):
 		for x in range(-MAP_HALF_TILES, MAP_HALF_TILES):
@@ -256,24 +324,31 @@ func get_minimap_texture() -> Texture2D:
 	return _minimap_tex
 
 
-func _spawn_initial_props() -> void:
+func _spawn_initial_props(map_seed: int = 0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_seed if map_seed != 0 else randi()
 	for i in range(MAX_PROPS):
-		_spawn_one_prop(i % 2 == 0)
+		_spawn_one_prop(i % 2 == 0, rng, i + 1)
 
 
 func _replenish_props() -> void:
 	var cur: int = get_tree().get_nodes_in_group("destructible").size()
 	var missing: int = mini(4, MAX_PROPS - cur)
 	for i in range(missing):
-		_spawn_one_prop(randf() < 0.55)
+		var net_id: int = 0
+		var announce_network: bool = false
+		if NetworkManager.is_online and NetworkManager.is_host:
+			net_id = NetworkManager.allocate_prop_net_id()
+			announce_network = true
+		_spawn_one_prop(randf() < 0.55, null, net_id, announce_network)
 
 
-func _spawn_one_prop(is_barrel: bool) -> void:
+func _spawn_one_prop(is_barrel: bool, rng: RandomNumberGenerator = null, net_id: int = 0, announce_network: bool = false) -> void:
 	var props_parent: Node = $YSortRoot/Pickups
 	for _attempt in range(12):
 		var span: int = MAP_HALF_TILES - 6
-		var tx: int = randi_range(-span, span - 1)
-		var ty: int = randi_range(-span, span - 1)
+		var tx: int = rng.randi_range(-span, span - 1) if rng != null else randi_range(-span, span - 1)
+		var ty: int = rng.randi_range(-span, span - 1) if rng != null else randi_range(-span, span - 1)
 		# 避开中央出生祭坛和橡树树干
 		if maxi(absi(tx), absi(ty)) <= 5:
 			continue
@@ -283,6 +358,10 @@ func _spawn_one_prop(is_barrel: bool) -> void:
 		prop.global_position = Vector2(float(tx) * TILE_SIZE + 8.0, float(ty) * TILE_SIZE + 8.0)
 		props_parent.add_child(prop)
 		prop.setup("barrel" if is_barrel else "torch")
+		if NetworkManager.is_online:
+			prop.configure_network(net_id, NetworkManager.is_host, announce_network)
+			if announce_network and NetworkManager.is_host and net_id > 0:
+				NetworkManager.register_host_prop_spawn(prop, net_id)
 		return
 
 

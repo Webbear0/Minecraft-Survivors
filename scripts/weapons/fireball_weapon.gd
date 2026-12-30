@@ -10,7 +10,7 @@ const SHOT_COUNTS: Array[int] = [1, 1, 2, 2, 3]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -58,3 +58,11 @@ func _spawn_fireball(target_pos: Vector2, dmg: int, radius: float, ember_dur: fl
 	fb.setup(dir, dmg, radius, ember_dur, ember_dmg)
 	container.add_child(fb)
 	AudioManager.play("fireball", -9.0, 1.0, 0.1)
+	NetworkManager.send_weapon_visual("fireball", {
+		"owner_peer_id": owner_peer_id,
+		"x": fb.global_position.x, "y": fb.global_position.y,
+		"dir_x": dir.x, "dir_y": dir.y,
+		"speed": 195.0, "radius": radius, "ember_dur": ember_dur,
+		"is_meteor": false,
+		"stop_distance": maxf(4.0, (target_pos - fb.global_position).length()),
+	}, "fireball", -9.0, 1.0, 0.1)

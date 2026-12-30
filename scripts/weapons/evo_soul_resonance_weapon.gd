@@ -24,6 +24,10 @@ func _ready() -> void:
 	_aura_area = Area2D.new()
 	_aura_area.collision_layer = GameState.LAYER_PLAYER_PROJECTILE
 	_aura_area.collision_mask = GameState.LAYER_ENEMY
+	if visual_only:
+		_aura_area.collision_layer = 0
+		_aura_area.collision_mask = 0
+		_aura_area.monitoring = false
 	var col := CollisionShape2D.new()
 	_aura_shape = CircleShape2D.new()
 	_aura_shape.radius = calc_area(BASE_AURA_RADIUS)
@@ -35,6 +39,7 @@ func _ready() -> void:
 		var orb := _create_soul_orb(i)
 		_orb_nodes.append(orb)
 	GameState.stats_changed.connect(_sync_radius)
+	_sync_radius()
 
 
 func _sync_radius() -> void:
@@ -46,6 +51,10 @@ func _create_soul_orb(idx: int) -> Area2D:
 	var area := Area2D.new()
 	area.collision_layer = GameState.LAYER_PLAYER_PROJECTILE
 	area.collision_mask = GameState.LAYER_ENEMY
+	if visual_only:
+		area.collision_layer = 0
+		area.collision_mask = 0
+		area.monitoring = false
 	var col := CollisionShape2D.new()
 	var shp := CircleShape2D.new()
 	shp.radius = 13.5
@@ -103,26 +112,29 @@ func _update_soul_orbs() -> void:
 			spr.modulate = Color(br, br, br, 1.0)
 			if spr.hframes > 1:
 				spr.frame = (frame_i + i * 2) % 11
-		for body in orb.get_overlapping_bodies():
-			if not is_instance_valid(body) or (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
-				continue
-			var iid: int = body.get_instance_id()
-			if float(_orb_hit_cds.get(iid, -1.0)) > now_t:
-				continue
-			_orb_hit_cds[iid] = now_t + 0.26
-			if body.has_method("take_damage"):
-				var push: Vector2 = (body.global_position - global_position).normalized() * 88.0
-				body.take_damage(orb_dmg, push, Color(0.45, 0.94, 1.0), "melee")
+		if not visual_only:
+			for body in orb.get_overlapping_bodies():
+				if not is_instance_valid(body) or (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
+					continue
+				var iid: int = body.get_instance_id()
+				if float(_orb_hit_cds.get(iid, -1.0)) > now_t:
+					continue
+				_orb_hit_cds[iid] = now_t + 0.26
+				if body.has_method("take_damage"):
+					var push: Vector2 = (body.global_position - global_position).normalized() * 88.0
+					body.take_damage(orb_dmg, push, Color(0.45, 0.94, 1.0), "melee")
 
 
 func _update_sonic_cross(delta: float) -> void:
+	if visual_only:
+		return
 	_sonic_timer -= delta
 	if _sonic_timer > 0.0:
 		return
 	if find_nearest_enemy(360.0) == null:
 		_sonic_timer = 0.18
 		return
-	_sonic_timer = 1.35 * GameState.cooldown_mult
+	_sonic_timer = 1.35 * get_owner_cooldown_mult()
 	var base_ang: float = deg_to_rad(45.0) if _sonic_flip else 0.0
 	_sonic_flip = not _sonic_flip
 	var length: float = calc_area(380.0)
@@ -136,13 +148,21 @@ func _update_sonic_cross(delta: float) -> void:
 		var beam := SonicBoomBeam.new()
 		beam.setup(global_position, dir, length, width, dmg, 175.0, 0.08, true)
 		container.add_child(beam)
+		NetworkManager.send_weapon_visual("sonic", {
+			"owner_peer_id": owner_peer_id,
+			"x": global_position.x, "y": global_position.y,
+			"dir_x": dir.x, "dir_y": dir.y,
+			"length": length, "width": width, "charge": 0.08, "soul": true,
+		})
 
 
 func _get_cooldown() -> float:
-	return AURA_COOLDOWN * GameState.cooldown_mult
+	return AURA_COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
+	if visual_only:
+		return false
 	if _aura_area == null:
 		return false
 	var bodies: Array[Node2D] = _aura_area.get_overlapping_bodies()

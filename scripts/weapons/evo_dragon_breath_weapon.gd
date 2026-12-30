@@ -6,7 +6,7 @@ const COOLDOWN: float = 1.15
 
 
 func _get_cooldown() -> float:
-	return COOLDOWN * GameState.cooldown_mult
+	return COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -29,6 +29,13 @@ func _try_fire() -> bool:
 		var pool: Area2D = PUDDLE_SCENE.instantiate()
 		pool.setup(global_position, dest, dmg, radius, 5.2, 0.24, 0.45, 6, true, end_blast)
 		container.add_child(pool)
+		NetworkManager.send_weapon_visual("puddle", {
+			"owner_peer_id": owner_peer_id,
+			"x": global_position.x, "y": global_position.y,
+			"to_x": dest.x, "to_y": dest.y,
+			"radius": radius, "duration": 5.2, "tick": 0.24,
+			"slow": 0.45, "stacks": 6, "dragon": true,
+		})
 	return true
 
 

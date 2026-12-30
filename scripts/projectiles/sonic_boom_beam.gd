@@ -11,6 +11,7 @@ var damage: int = 24
 var knockback_force: float = 165.0
 var charge_time: float = 0.16
 var soul_mode: bool = false
+var visual_only: bool = false
 
 var _timer: float = 0.0
 var _fired: bool = false
@@ -66,7 +67,8 @@ func _physics_process(delta: float) -> void:
 func _fire_beam() -> void:
 	_fired = true
 	AudioManager.play("sonic_boom", -8.0, 1.12 if soul_mode else 1.0, 0.08)
-	GameState.trigger_camera_shake.emit(3.2)
+	if not visual_only:
+		GameState.trigger_camera_shake.emit(3.2)
 
 	var step_px: float = 28.0
 	var count: int = maxi(3, int(floor(beam_length / step_px)))
@@ -85,6 +87,8 @@ func _fire_beam() -> void:
 		add_child(spr)
 		_ring_sprites.append(spr)
 
+	if visual_only:
+		return
 	var perp: Vector2 = direction.orthogonal()
 	var targets: Array[Node] = get_tree().get_nodes_in_group("enemy")
 	targets.append_array(get_tree().get_nodes_in_group("destructible"))

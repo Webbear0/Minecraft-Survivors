@@ -341,7 +341,7 @@ func _refresh_selection_ui() -> void:
 			panel.add_theme_stylebox_override("panel", McUiHelper.make_panel_box(Color(0.14, 0.16, 0.21, 1.0), Color(0.98, 0.84, 0.28)))
 			panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			btn.disabled = false
-			btn.text = "✓ 当前已选择"
+			btn.text = "当前已选择"
 			btn.modulate = Color(1.0, 0.96, 0.72)
 			avatar.modulate = Color.WHITE
 		else:

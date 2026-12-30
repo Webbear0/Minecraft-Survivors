@@ -11,18 +11,18 @@ const KNOCKBACKS: Array[float] = [90.0, 105.0, 120.0, 135.0, 150.0]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	var tier: Dictionary = GameState.get_sword_tier_info(weapon_level)
-	var eff_mult: float = 0.72 if GameState.has_enchant("sword", "efficiency") else 1.0
-	return COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * GameState.cooldown_mult * eff_mult
+	var tier: Dictionary = GameState.get_sword_tier_info(weapon_level, owner_peer_id)
+	var eff_mult: float = 0.72 if owner_has_enchant("sword", "efficiency") else 1.0
+	return COOLDOWNS[idx] * float(tier.get("cd_scale", 1.0)) * get_owner_cooldown_mult() * eff_mult
 
 
 func _try_fire() -> bool:
 	var idx: int = mini(weapon_level - 1, DAMAGES.size() - 1)
-	var tier: Dictionary = GameState.get_sword_tier_info(weapon_level)
+	var tier: Dictionary = GameState.get_sword_tier_info(weapon_level, owner_peer_id)
 	var dmg: int = calc_damage(DAMAGES[idx] + float(tier.get("dmg_bonus", 0)))
-	var has_sweep: bool = GameState.has_enchant("sword", "sweeping")
-	var has_fire: bool = GameState.has_enchant("sword", "fire_aspect")
-	var radius: float = calc_area((RADII[idx] + (4.0 if (GameState.has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0)) * (1.35 if has_sweep else 1.0))
+	var has_sweep: bool = owner_has_enchant("sword", "sweeping")
+	var has_fire: bool = owner_has_enchant("sword", "fire_aspect")
+	var radius: float = calc_area((RADII[idx] + (4.0 if (owner_has_shop_upgrade("weapon_t2_copper") and weapon_level >= 2) else 0.0)) * (1.35 if has_sweep else 1.0))
 	var half_ang: float = 92.0 if has_sweep else 44.0
 	var knock: float = KNOCKBACKS[idx]
 	var tex: Texture2D = load(tier["icon"] as String)
@@ -42,7 +42,7 @@ func _try_fire() -> bool:
 
 
 func _get_player_facing_x() -> float:
-	var player := get_tree().get_first_node_in_group("player")
+	var player: Node2D = get_owner_player()
 	if player != null and player.get("facing_x") != null:
 		return float(player.get("facing_x"))
 	return 1.0
@@ -57,3 +57,10 @@ func _spawn_horizontal_slash(dir: Vector2, dmg: int, radius: float, knock: float
 	slash.setup(dir, dmg, radius, false, tex, col, half_ang, knock, b_dur, 4)
 	container.add_child(slash)
 	AudioManager.play("sweep", -8.0, 1.12, 0.08)
+	NetworkManager.send_weapon_visual("slash", {
+		"owner_peer_id": owner_peer_id,
+		"x": slash.global_position.x, "y": slash.global_position.y,
+		"dir_x": dir.x, "dir_y": dir.y,
+		"radius": radius, "half_angle": half_ang,
+		"texture": tex.resource_path, "color": col,
+	}, "sweep", -8.0, 1.12, 0.08)

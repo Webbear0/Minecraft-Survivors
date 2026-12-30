@@ -20,6 +20,7 @@ config/icon="res://icon.png"
 
 GameState="*res://scripts/autoload/game_state.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+NetworkManager="*res://scripts/autoload/network_manager.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]

@@ -11,6 +11,7 @@ var radius: float = 48.0
 var center_bonus_ratio: float = 0.50
 var knockback_force: float = 195.0
 var starfall_mode: bool = false
+var visual_only: bool = false
 
 var _phase: float = 0.0
 var _slammed: bool = false
@@ -63,8 +64,9 @@ func _physics_process(delta: float) -> void:
 		_core_sprite.modulate.a = 1.0 - cp
 	if starfall_mode and not _aftershock_done and _slam_timer >= 0.14:
 		_aftershock_done = true
-		var sec_dmg: int = maxi(4, roundi(float(damage) * 0.48))
-		WeaponBase.deal_radial_damage(get_tree(), global_position, radius * 1.24, sec_dmg, knockback_force * 0.72, Color(0.86, 0.56, 1.0), "melee_lightning")
+		if not visual_only:
+			var sec_dmg: int = maxi(4, roundi(float(damage) * 0.48))
+			WeaponBase.deal_radial_damage(get_tree(), global_position, radius * 1.24, sec_dmg, knockback_force * 0.72, Color(0.86, 0.56, 1.0), "melee_lightning")
 	queue_redraw()
 	if _slam_timer >= 0.36:
 		queue_free()
@@ -74,7 +76,8 @@ func _do_slam() -> void:
 	_slammed = true
 	_slam_timer = 0.0
 	AudioManager.play("mace_smash", -7.0, 0.92 if starfall_mode else 1.05, 0.08)
-	GameState.trigger_camera_shake.emit(4.8 if starfall_mode else 3.2)
+	if not visual_only:
+		GameState.trigger_camera_shake.emit(4.8 if starfall_mode else 3.2)
 
 	if starfall_mode:
 		_core_sprite = Sprite2D.new()
@@ -84,14 +87,15 @@ func _do_slam() -> void:
 		_core_sprite.modulate = Color(0.85, 0.95, 1.0, 1.0)
 		add_child(_core_sprite)
 
-	var dmg_kind: String = "melee_lightning" if starfall_mode else "melee"
-	var main_col: Color = Color(0.95, 0.65, 1.0) if starfall_mode else Color(1.0, 0.88, 0.45)
-	var hits: Array[Node] = WeaponBase.deal_radial_damage(get_tree(), global_position, radius, damage, knockback_force, main_col, dmg_kind)
-	var inner_r2: float = (radius * 0.56) * (radius * 0.56)
-	var bonus_dmg: int = maxi(2, roundi(float(damage) * center_bonus_ratio))
-	for h in hits:
-		if is_instance_valid(h) and h.get("is_dead") != true and global_position.distance_squared_to(h.global_position) <= inner_r2:
-			h.take_damage(bonus_dmg, Vector2.ZERO, Color(1.0, 0.92, 0.28), dmg_kind)
+	if not visual_only:
+		var dmg_kind: String = "melee_lightning" if starfall_mode else "melee"
+		var main_col: Color = Color(0.95, 0.65, 1.0) if starfall_mode else Color(1.0, 0.88, 0.45)
+		var hits: Array[Node] = WeaponBase.deal_radial_damage(get_tree(), global_position, radius, damage, knockback_force, main_col, dmg_kind)
+		var inner_r2: float = (radius * 0.56) * (radius * 0.56)
+		var bonus_dmg: int = maxi(2, roundi(float(damage) * center_bonus_ratio))
+		for h in hits:
+			if is_instance_valid(h) and h.get("is_dead") != true and global_position.distance_squared_to(h.global_position) <= inner_r2:
+				h.take_damage(bonus_dmg, Vector2.ZERO, Color(1.0, 0.92, 0.28), dmg_kind)
 
 
 func _draw() -> void:

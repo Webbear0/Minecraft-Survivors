@@ -113,7 +113,7 @@ func _build_item_row(item: Dictionary) -> PanelContainer:
 	buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	McUiHelper.style_button(buy_btn)
 	if bought:
-		buy_btn.text = "✓ 已永久解锁"
+		buy_btn.text = "已永久解锁"
 		buy_btn.disabled = true
 	else:
 		buy_btn.icon = DIAMOND_TEX
@@ -130,13 +130,13 @@ func _refresh_ranged_switch() -> void:
 	var is_xbow: bool = (GameState.equipped_ranged == "crossbow") and has_xbow
 
 	bow_btn.icon = BOW_TEX
-	bow_btn.text = ("✓ " if not is_xbow else "") + "猎手之弓（伤害/多箭）"
+	bow_btn.text = ("【已选】" if not is_xbow else "") + "猎手之弓（伤害/多箭）"
 	bow_btn.modulate = Color(1.0, 0.96, 0.62) if not is_xbow else Color.WHITE
 
 	crossbow_btn.icon = CROSSBOW_TEX
 	if has_xbow:
 		crossbow_btn.disabled = false
-		crossbow_btn.text = ("✓ " if is_xbow else "") + "连发重弩（穿透/5级爆）"
+		crossbow_btn.text = ("【已选】" if is_xbow else "") + "连发重弩（穿透/5级爆）"
 		crossbow_btn.modulate = Color(1.0, 0.96, 0.62) if is_xbow else Color.WHITE
 	else:
 		crossbow_btn.disabled = true

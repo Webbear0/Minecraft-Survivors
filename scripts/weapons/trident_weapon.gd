@@ -10,7 +10,7 @@ const SPEEDS: Array[float] = [310.0, 330.0, 350.0, 375.0, 400.0]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -20,7 +20,7 @@ func _try_fire() -> bool:
 
 	var idx: int = mini(weapon_level - 1, DAMAGES.size() - 1)
 	var dmg: int = calc_damage(DAMAGES[idx])
-	var rng: float = RANGES[idx] * clampf(GameState.area_mult, 1.0, 1.28)
+	var rng: float = RANGES[idx] * clampf(float(get_owner_data().area_mult), 1.0, 1.28)
 	var count: int = COUNTS[idx]
 	var spd: float = SPEEDS[idx]
 	var base_dir: Vector2 = (target.global_position - global_position).normalized()
@@ -42,6 +42,12 @@ func _try_fire() -> bool:
 		proj.global_position = global_position + dir * 10.0
 		proj.setup(owner_node, dir, spd, rng, dmg, 75.0)
 		container.add_child(proj)
+		NetworkManager.send_weapon_visual("trident", {
+			"owner_peer_id": owner_peer_id,
+			"x": proj.global_position.x, "y": proj.global_position.y,
+			"dir_x": dir.x, "dir_y": dir.y,
+			"speed": spd, "range": rng, "storm_chance": 0.0,
+		}, "trident_throw" if i == 0 else "", -8.0, 1.0, 0.08)
 
 	AudioManager.play("trident_throw", -8.0, 1.0, 0.08)
 	return true

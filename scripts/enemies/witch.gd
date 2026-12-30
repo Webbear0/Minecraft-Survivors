@@ -56,6 +56,10 @@ func _throw_potions(_dir: Vector2) -> void:
 		var scatter := Vector2.ZERO if i == 0 else Vector2(randf_range(-28.0, 28.0), randf_range(-28.0, 28.0))
 		container.add_child(pot)
 		pot.setup(global_position + Vector2(0, -4), _player.global_position + scatter, 7, 38.0, 3.2)
+		if NetworkManager.is_online and NetworkManager.is_host:
+			var pot_start: Vector2 = pot.get("start_pos")
+			var pot_target: Vector2 = pot.get("target_pos")
+			NetworkManager.notify_witch_potion(pot_start, pot_target, float(pot.get("radius")), float(pot.get("puddle_duration")), float(pot.get("fly_time")))
 
 
 func _on_damaged_hook() -> void:

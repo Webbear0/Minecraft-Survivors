@@ -81,6 +81,20 @@
 | **升级面板** | `1` / `2` / `3` / `5` / `6` | 对应选择升级卡 / 重骰选项 / 跳过并回血 +4 |
 | **宝箱面板** | `Space` / `Enter` / `Esc` | 全部收下奖励 / 放弃 |
 
+### 局域网双人联机
+
+- 主菜单进入 **局域网联机**：Host 创建房间（默认 UDP `24565`），Client 选择局域网房间或手动加入 `主机IP:24565`；房间发现使用 UDP `24566`。
+- 双方选择角色并准备后由 Host 开始。联机采用 Host 权威结算：武器、敌人、Boss、掉落与奖励由 Host 计算，Client 显示同步画面并发送自己的移动/准备/选卡输入。
+- 升级与宝箱各自独立选择，10 秒未操作自动结算；队友中途掉线时 Host 会收到提示并继续单人完成对局；Host 离开后 Client 提示“房主已离开房间”并返回主菜单。
+- Windows 防火墙需在专用网络放行 UDP `24565` 与 `24566`：
+
+  ```powershell
+  New-NetFirewallRule -DisplayName "Minecraft Survivors UDP 24565" -Direction Inbound -Protocol UDP -LocalPort 24565 -Action Allow -Profile Private
+  New-NetFirewallRule -DisplayName "Minecraft Survivors UDP 24566" -Direction Inbound -Protocol UDP -LocalPort 24566 -Action Allow -Profile Private
+  ```
+
+- **安全边界**：联机没有密码、账号认证或反作弊，仅适用于可信的本机/局域网环境。不要在路由器上把 `24565/24566` 端口映射到公网，也不要在公共 Wi-Fi 下开放房间。
+
 ---
 
 ## 本地运行与导出打包

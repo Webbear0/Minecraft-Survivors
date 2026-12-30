@@ -8,6 +8,7 @@ var arc_half_angle: float = deg_to_rad(68.0)
 var burn_duration: float = 0.0
 var burn_dps: int = 4
 var _base_dir: Vector2 = Vector2.RIGHT
+var visual_only: bool = false
 var _slash_color: Color = Color(0.35, 0.95, 1.0)
 var _custom_tex: Texture2D = null
 var _hit_ids: Dictionary = {}
@@ -46,7 +47,12 @@ func setup(
 func _ready() -> void:
 	if _custom_tex != null:
 		sword_sprite.texture = _custom_tex
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+	else:
+		body_entered.connect(_on_body_entered)
 	if col_shape.shape is CircleShape2D:
 		var shape_dup: CircleShape2D = (col_shape.shape as CircleShape2D).duplicate()
 		shape_dup.radius = slash_radius
@@ -60,10 +66,13 @@ func _ready() -> void:
 	tween.tween_property(sword_pivot, "rotation", arc_half_angle, _max_life * 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	# 立即补检一次已重叠敌人（避免物理帧延迟漏判）
-	call_deferred("_check_initial_overlaps")
+	if not visual_only:
+		call_deferred("_check_initial_overlaps")
 
 
 func _check_initial_overlaps() -> void:
+	if visual_only:
+		return
 	for body in get_overlapping_bodies():
 		_on_body_entered(body)
 
@@ -96,6 +105,8 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if visual_only:
+		return
 	if (not body.is_in_group("enemy") and not body.is_in_group("destructible")) or body.get("is_dead") == true:
 		return
 	# 扇形角度过滤（非全圆时校验方向夹角）

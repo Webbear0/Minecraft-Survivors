@@ -6,9 +6,17 @@ extends CanvasLayer
 @onready var cards_row: HBoxContainer = $Root/Center/Panel/VBox/CardsRow
 @onready var reroll_btn: Button = $Root/Center/Panel/VBox/ActionRow/RerollButton
 @onready var skip_btn: Button = $Root/Center/Panel/VBox/ActionRow/SkipButton
+@onready var timer_label: Label = $Root/Center/Panel/VBox/TimerLabel
+@onready var status_label: Label = $Root/Center/Panel/VBox/StatusLabel
 
 var _options: Array = []
 var _input_guard: float = 0.0
+var _network_mode: bool = false
+var _self_done: bool = false
+var _other_done: bool = false
+var _time_left: float = 0.0
+var _rerolls_left: int = 0
+var _skips_left: int = 0
 
 
 func _ready() -> void:
@@ -18,6 +26,8 @@ func _ready() -> void:
 	McUiHelper.style_button(skip_btn)
 	reroll_btn.pressed.connect(_on_reroll_pressed)
 	skip_btn.pressed.connect(_on_skip_pressed)
+	timer_label.visible = false
+	status_label.visible = false
 	GameState.level_up_requested.connect(_on_level_up_requested)
 	GameState.game_finished.connect(_on_game_finished)
 
@@ -29,6 +39,9 @@ func _on_game_finished(_v: bool) -> void:
 func _process(delta: float) -> void:
 	if visible and _input_guard > 0.0:
 		_input_guard -= delta
+	if visible and _network_mode:
+		_time_left = maxf(0.0, _time_left - delta)
+		_refresh_network_status()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -58,6 +71,11 @@ func _on_level_up_requested(options: Array) -> void:
 		GameState.notify_modal_closed("upgrade")
 		return
 	_options = options
+	_network_mode = false
+	_self_done = false
+	_other_done = false
+	timer_label.visible = false
+	status_label.visible = false
 	_input_guard = 0.22
 	_rebuild_cards()
 	_refresh_action_buttons()
@@ -66,14 +84,27 @@ func _on_level_up_requested(options: Array) -> void:
 
 
 func _refresh_action_buttons() -> void:
-	reroll_btn.text = "[5] 重骰选项 (%d/1)" % GameState.rerolls_left
-	reroll_btn.disabled = GameState.rerolls_left <= 0
-	skip_btn.text = "[6] 跳过并回血 +4 (%d/1)" % GameState.skips_left
-	skip_btn.disabled = GameState.skips_left <= 0
+	if _network_mode:
+		reroll_btn.text = "[5] 重骰选项 (%d)" % _rerolls_left
+		reroll_btn.disabled = _self_done or _rerolls_left <= 0
+		skip_btn.text = "[6] 跳过并回血 +4 (%d)" % _skips_left
+		skip_btn.disabled = _self_done or _skips_left <= 0
+	else:
+		reroll_btn.text = "[5] 重骰选项 (%d/1)" % GameState.rerolls_left
+		reroll_btn.disabled = GameState.rerolls_left <= 0
+		skip_btn.text = "[6] 跳过并回血 +4 (%d/1)" % GameState.skips_left
+		skip_btn.disabled = GameState.skips_left <= 0
 
 
 func _on_reroll_pressed() -> void:
-	if not visible or _input_guard > 0.0 or GameState.rerolls_left <= 0:
+	if not visible or _input_guard > 0.0:
+		return
+	if _network_mode:
+		if _self_done or _rerolls_left <= 0:
+			return
+		NetworkManager.request_upgrade_reroll()
+		return
+	if GameState.rerolls_left <= 0:
 		return
 	var new_opts: Array = GameState.use_reroll(_options)
 	if not new_opts.is_empty():
@@ -84,7 +115,14 @@ func _on_reroll_pressed() -> void:
 
 
 func _on_skip_pressed() -> void:
-	if not visible or _input_guard > 0.0 or GameState.skips_left <= 0:
+	if not visible or _input_guard > 0.0:
+		return
+	if _network_mode:
+		if _self_done or _skips_left <= 0:
+			return
+		NetworkManager.submit_upgrade_skip()
+		return
+	if GameState.skips_left <= 0:
 		return
 	if GameState.use_skip():
 		visible = false
@@ -160,7 +198,94 @@ func _build_card(index: int, opt: Dictionary) -> Control:
 func _choose_option(index: int) -> void:
 	if not visible or _input_guard > 0.0 or index < 0 or index >= _options.size():
 		return
+	if _network_mode:
+		if _self_done:
+			return
+		_self_done = true
+		_refresh_action_buttons()
+		_apply_network_lock()
+		_refresh_network_status()
+		NetworkManager.submit_upgrade_choice(index)
+		return
 	var opt: Dictionary = _options[index]
 	visible = false
 	GameState.apply_upgrade(opt, false)
 	GameState.notify_modal_closed("upgrade")
+
+
+func _set_card_buttons_disabled(node: Node, disabled_value: bool) -> void:
+	for child: Node in node.get_children():
+		if child is Button:
+			(child as Button).disabled = disabled_value
+		_set_card_buttons_disabled(child, disabled_value)
+
+
+func _apply_network_lock() -> void:
+	for card: Node in cards_row.get_children():
+		if card is CanvasItem:
+			(card as CanvasItem).modulate = Color(1.0, 1.0, 1.0, 0.48) if _self_done else Color.WHITE
+		_set_card_buttons_disabled(card, _self_done)
+
+
+func _refresh_network_status() -> void:
+	if not _network_mode:
+		return
+	timer_label.visible = true
+	status_label.visible = true
+	timer_label.text = "剩余 %.1f 秒自动选择" % _time_left
+	var self_text: String = "已选完" if _self_done else "选择中"
+	var other_text: String = "已选完" if _other_done else "选择中"
+	status_label.text = "你：%s · 队友：%s" % [self_text, other_text]
+	if _self_done:
+		status_label.text += "  |  等待队友，超时将按当前选择结算"
+	elif _other_done:
+		status_label.text += "  |  队友已选完，请尽快选择"
+
+
+func show_network_round(options: Array, time_left: float, self_done: bool, other_done: bool, rerolls_left_value: int, skips_left_value: int) -> void:
+	_network_mode = true
+	_options = options.duplicate(true)
+	_time_left = time_left
+	_self_done = self_done
+	_other_done = other_done
+	_rerolls_left = rerolls_left_value
+	_skips_left = skips_left_value
+	_input_guard = 0.18
+	_rebuild_cards()
+	_refresh_action_buttons()
+	_apply_network_lock()
+	_refresh_network_status()
+	visible = true
+
+
+func update_network_status(time_left: float, self_done: bool, other_done: bool, rerolls_left_value: int, skips_left_value: int) -> void:
+	if not _network_mode:
+		return
+	_time_left = time_left
+	_self_done = self_done
+	_other_done = other_done
+	_rerolls_left = rerolls_left_value
+	_skips_left = skips_left_value
+	_refresh_action_buttons()
+	_apply_network_lock()
+	_refresh_network_status()
+
+
+func update_network_options(options: Array, rerolls_left_value: int, skips_left_value: int) -> void:
+	if not _network_mode or _self_done:
+		return
+	_options = options.duplicate(true)
+	_rerolls_left = rerolls_left_value
+	_skips_left = skips_left_value
+	_input_guard = 0.12
+	_rebuild_cards()
+	_refresh_action_buttons()
+	_apply_network_lock()
+	_refresh_network_status()
+
+
+func hide_network_round() -> void:
+	_network_mode = false
+	_self_done = false
+	_other_done = false
+	visible = false

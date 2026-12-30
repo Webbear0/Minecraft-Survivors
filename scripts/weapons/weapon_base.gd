@@ -2,7 +2,10 @@ extends Node2D
 class_name WeaponBase
 ## 模块化武器基类：提供索敌、容器定位、冷却与伤害倍率计算
 
+var owner_peer_id: int = 1
 var weapon_level: int = 1
+var visual_only: bool = false
+var persistent_visual: bool = false
 var _cooldown_timer: float = 0.0
 var _burst_queue: Array[Dictionary] = []
 
@@ -17,7 +20,7 @@ func _on_level_updated() -> void:
 
 
 func _process(delta: float) -> void:
-	if GameState.is_game_over:
+	if GameState.is_game_over or visual_only:
 		return
 	_process_bursts(delta)
 	_cooldown_timer -= delta
@@ -81,17 +84,37 @@ func _try_fire() -> bool:
 
 
 func _get_cooldown() -> float:
-	return 1.0 * GameState.cooldown_mult
+	return 1.0 * get_owner_cooldown_mult()
 
 
 func calc_damage(base_damage: float) -> int:
 	if base_damage <= 0.0:
 		return 0
-	return maxi(1, roundi(base_damage * GameState.damage_mult))
+	return maxi(1, roundi(base_damage * float(get_owner_data().damage_mult)))
 
 
 func calc_area(base_radius: float) -> float:
-	return base_radius * GameState.area_mult
+	return base_radius * float(get_owner_data().area_mult)
+
+
+func get_owner_data():
+	return GameState.get_player_data(owner_peer_id)
+
+
+func get_owner_cooldown_mult() -> float:
+	return float(get_owner_data().cooldown_mult)
+
+
+func get_owner_speed_mult() -> float:
+	return float(get_owner_data().speed_mult)
+
+
+func owner_has_enchant(slot_id: String, enchant_id: String) -> bool:
+	return GameState.has_enchant(slot_id, enchant_id, owner_peer_id)
+
+
+func owner_has_shop_upgrade(key: String) -> bool:
+	return GameState.has_shop_upgrade(key, owner_peer_id)
 
 
 ## 收集视野内全部存活敌人，可按距离由近到远或按当前血量由高到低排序
@@ -177,6 +200,10 @@ func get_projectiles_container() -> Node:
 	if c != null:
 		return c
 	return get_tree().current_scene
+
+
+func get_owner_player() -> Node2D:
+	return GameState.get_player_node(owner_peer_id)
 
 
 func find_nearest_enemy(max_range: float = 280.0) -> Node2D:

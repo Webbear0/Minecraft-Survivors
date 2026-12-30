@@ -11,6 +11,7 @@ var slow_factor: float = 0.72
 var max_corrode_stacks: int = 4
 var is_dragon_breath: bool = false
 var end_blast_damage: int = 0
+var visual_only: bool = false
 
 var _flying: bool = true
 var _fly_progress: float = 0.0
@@ -48,6 +49,9 @@ func _ready() -> void:
 		shape_dup.radius = puddle_radius
 		col_shape.shape = shape_dup
 	monitoring = false
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
 
 
 func _process(delta: float) -> void:
@@ -89,7 +93,7 @@ func _land() -> void:
 	_flying = false
 	global_position = target_pos
 	bottle_sprite.visible = false
-	monitoring = true
+	monitoring = not visual_only
 	_tick_timer = 0.03
 	if is_dragon_breath:
 		AudioManager.play("dragon_breath", -8.0, 1.05, 0.1)
@@ -102,10 +106,13 @@ func _trigger_end_blast() -> void:
 	_blast_timer = 0.24
 	monitoring = false
 	AudioManager.play("explode", -11.0, 1.45, 0.1)
-	WeaponBase.deal_radial_damage(get_tree(), global_position, puddle_radius * 1.15, end_blast_damage, 110.0, Color(0.92, 0.45, 1.0), "projectile")
+	if not visual_only:
+		WeaponBase.deal_radial_damage(get_tree(), global_position, puddle_radius * 1.15, end_blast_damage, 110.0, Color(0.92, 0.45, 1.0), "projectile")
 
 
 func _apply_poison_tick() -> void:
+	if visual_only:
+		return
 	var now_t: float = GameState.elapsed_time
 	for body in get_overlapping_bodies():
 		if not is_instance_valid(body) or not body.is_in_group("enemy") or body.get("is_dead") == true:

@@ -8,6 +8,9 @@ var explosion_radius: float = 32.0
 var ember_duration: float = 0.75
 var ember_damage: int = 5
 var is_meteor: bool = false
+var visual_only: bool = false
+var _visual_stop_distance: float = -1.0
+var _traveled: float = 0.0
 var _exploded: bool = false
 var _life: float = 1.8
 var _boom_timer: float = 0.0
@@ -27,7 +30,12 @@ func setup(dir: Vector2, dmg: int, radius: float, ember_dur: float = 0.75, ember
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+	else:
+		body_entered.connect(_on_body_entered)
 	if is_meteor and sprite != null:
 		sprite.scale = Vector2(1.45, 1.45)
 		sprite.modulate = Color(1.0, 0.74, 0.38)
@@ -39,7 +47,7 @@ func _physics_process(delta: float) -> void:
 			_boom_timer -= delta
 		_ember_timer -= delta
 		_ember_tick -= delta
-		if _ember_tick <= 0.0 and _ember_timer > 0.0 and ember_damage > 0:
+		if not visual_only and _ember_tick <= 0.0 and _ember_timer > 0.0 and ember_damage > 0:
 			_ember_tick = 0.35
 			WeaponBase.deal_radial_damage(get_tree(), global_position, explosion_radius * 0.85, ember_damage, 12.0, Color(1.0, 0.48, 0.18), "projectile")
 		queue_redraw()
@@ -48,13 +56,19 @@ func _physics_process(delta: float) -> void:
 		return
 
 	position += direction * speed * delta
+	_traveled += speed * delta
 	sprite.rotation += delta * 11.0
+	if visual_only and _visual_stop_distance > 0.0 and _traveled >= _visual_stop_distance:
+		_explode()
+		return
 	_life -= delta
 	if _life <= 0.0:
 		_explode()
 
 
 func _on_body_entered(_body: Node2D) -> void:
+	if visual_only:
+		return
 	if not _exploded:
 		_explode()
 
@@ -67,8 +81,9 @@ func _explode() -> void:
 	sprite.visible = false
 	set_deferred("monitoring", false)
 	AudioManager.play("explode", -11.0, 1.25, 0.12)
-	GameState.trigger_camera_shake.emit(2.2)
-	WeaponBase.deal_radial_damage(get_tree(), global_position, explosion_radius, damage, 92.0, Color(1.0, 0.65, 0.25), "projectile")
+	if not visual_only:
+		GameState.trigger_camera_shake.emit(2.2)
+		WeaponBase.deal_radial_damage(get_tree(), global_position, explosion_radius, damage, 92.0, Color(1.0, 0.65, 0.25), "projectile")
 
 
 func _draw() -> void:

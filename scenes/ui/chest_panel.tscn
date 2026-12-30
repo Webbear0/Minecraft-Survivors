@@ -34,7 +34,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Root/Center"]
-custom_minimum_size = Vector2(960, 444)
+custom_minimum_size = Vector2(960, 482)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Root/Center/Panel"]
@@ -58,6 +58,15 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_font_sizes/font_size = 26
 text = "秘境宝箱开启！"
+horizontal_alignment = 1
+
+[node name="TimerLabel" type="Label" parent="Root/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.68, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "剩余 10.0 秒自动全部收下"
 horizontal_alignment = 1
 
 [node name="RewardsRow" type="HBoxContainer" parent="Root/Center/Panel/VBox"]

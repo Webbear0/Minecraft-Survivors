@@ -18,14 +18,14 @@ const CROSSBOW_EXPLODE_RADII: Array[float] = [0.0, 0.0, 0.0, 0.0, 46.0]
 
 
 func _is_crossbow_mode() -> bool:
-	return GameState.equipped_ranged == "crossbow" and GameState.has_shop_upgrade("unlock_crossbow")
+	return GameState.is_crossbow_equipped(owner_peer_id)
 
 
 func _get_cooldown() -> float:
 	if _is_crossbow_mode():
-		var q_mult: float = 0.65 if GameState.has_enchant("ranged", "quick_charge") else 1.0
-		return CROSSBOW_COOLDOWN * GameState.cooldown_mult * q_mult
-	return BOW_COOLDOWN * GameState.cooldown_mult
+		var q_mult: float = 0.65 if owner_has_enchant("ranged", "quick_charge") else 1.0
+		return CROSSBOW_COOLDOWN * get_owner_cooldown_mult() * q_mult
+	return BOW_COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -54,11 +54,18 @@ func _try_fire() -> bool:
 			bolt.global_position = global_position + dir * 7.0
 			container.add_child(bolt)
 			bolt.setup(dir, dmg, pierce, true, exp_dmg, exp_rad)
+			NetworkManager.send_weapon_visual("arrow", {
+				"owner_peer_id": owner_peer_id,
+				"x": bolt.global_position.x, "y": bolt.global_position.y,
+				"dir_x": dir.x, "dir_y": dir.y,
+				"pierce": pierce, "bolt_mode": true,
+				"exp_dmg": exp_dmg, "exp_rad": exp_rad,
+			}, "crossbow_shoot" if i == 0 else "", -6.0, 1.0, 0.08)
 		AudioManager.play("crossbow_shoot", -6.0, 1.0, 0.08)
 	else:
 		var count: int = BOW_COUNTS[idx]
 		var dmg: int = calc_damage(BOW_DAMAGES[idx])
-		var flame_dur: float = 3.0 if GameState.has_enchant("ranged", "flame") else 0.0
+		var flame_dur: float = 3.0 if owner_has_enchant("ranged", "flame") else 0.0
 		var step: float = deg_to_rad(8.5)
 		var start_ang: float = -step * float(count - 1) * 0.5
 		for i in range(count):
@@ -67,5 +74,12 @@ func _try_fire() -> bool:
 			arrow.global_position = global_position + dir * 6.0
 			container.add_child(arrow)
 			arrow.setup(dir, dmg, 1, false, 0, 0.0, flame_dur, 4)
+			NetworkManager.send_weapon_visual("arrow", {
+				"owner_peer_id": owner_peer_id,
+				"x": arrow.global_position.x, "y": arrow.global_position.y,
+				"dir_x": dir.x, "dir_y": dir.y,
+				"pierce": 1, "bolt_mode": false,
+				"burn_dur": flame_dur,
+			}, "bow" if i == 0 else "", -9.0, 1.0, 0.08)
 		AudioManager.play("bow", -9.0, 1.0, 0.08)
 	return true

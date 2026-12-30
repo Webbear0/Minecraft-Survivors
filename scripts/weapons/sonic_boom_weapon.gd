@@ -10,7 +10,7 @@ const BEAM_COUNTS: Array[int] = [1, 1, 1, 2, 2]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -40,4 +40,10 @@ func _try_fire() -> bool:
 		var beam := SonicBoomBeam.new()
 		beam.setup(global_position, dir, length, width, dmg, 165.0, 0.16, false)
 		container.add_child(beam)
+		NetworkManager.send_weapon_visual("sonic", {
+			"owner_peer_id": owner_peer_id,
+			"x": global_position.x, "y": global_position.y,
+			"dir_x": dir.x, "dir_y": dir.y,
+			"length": length, "width": width, "charge": 0.16, "soul": false,
+		})
 	return true

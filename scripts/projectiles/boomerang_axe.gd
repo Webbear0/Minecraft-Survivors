@@ -9,6 +9,7 @@ var knockback_force: float = 70.0
 var burn_duration: float = 0.0
 var burn_dps: int = 4
 var tint_color: Color = Color(1.0, 0.92, 0.72)
+var visual_only: bool = false
 var _custom_tex: Texture2D = null
 var _traveled: float = 0.0
 var _hit_ids: Dictionary = {}
@@ -45,7 +46,12 @@ func setup(
 func _ready() -> void:
 	if _custom_tex != null:
 		sprite.texture = _custom_tex
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+	else:
+		body_entered.connect(_on_body_entered)
 
 
 func _physics_process(delta: float) -> void:
@@ -58,6 +64,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if visual_only:
+		return
 	if body is TileMapLayer:
 		queue_free()
 		return

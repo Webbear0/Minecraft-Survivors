@@ -89,6 +89,8 @@ func _shoot_barrage(aim_dir: Vector2) -> void:
 		container.add_child(skull)
 		skull.setup(shoot_dir, dmg, spd)
 
+	if NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_boss_barrage(global_position, base_dir, _is_enraged)
 	AudioManager.play("wither_shoot", -6.0, 1.0, 0.06)
 
 
@@ -102,16 +104,21 @@ func _spawn_area_blasts() -> void:
 		return
 	var count: int = 4 if _is_enraged else 3
 	var dmg: int = 5 if _is_enraged else 4
+	var blast_positions: Array = []
 	for i in range(count):
 		var blast := Node2D.new()
 		blast.set_script(WARNING_BLAST_SCRIPT)
 		var offset := Vector2.ZERO if i == 0 else Vector2.from_angle(randf() * TAU) * randf_range(36.0, 78.0)
 		var pos: Vector2 = _player.global_position + offset
 		var bnd: float = GameState.ARENA_PLAYABLE_BOUND - 10.0
-		blast.global_position = Vector2(clampf(pos.x, -bnd, bnd), clampf(pos.y, -bnd, bnd))
+		var blast_pos: Vector2 = Vector2(clampf(pos.x, -bnd, bnd), clampf(pos.y, -bnd, bnd))
+		blast.global_position = blast_pos
 		blast.z_index = -1
 		effects.add_child(blast)
 		blast.setup(44.0, 0.95, dmg, Color(1.0, 0.16, 0.22))
+		blast_positions.append(blast_pos)
+	if NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_boss_warning_blasts(blast_positions, 44.0, 0.95, Color(1.0, 0.16, 0.22))
 
 
 func _draw() -> void:
@@ -151,6 +158,8 @@ func _die(last_hit_dmg: int, cause: String = "killed") -> void:
 	remove_from_group("enemy")
 	set_deferred("collision_layer", 0)
 	set_deferred("collision_mask", 0)
+	if NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_boss_defeated(net_id, global_position, max_hp)
 
 	GameState.boss_active = false
 	GameState.boss_hp_changed.emit(0, max_hp)

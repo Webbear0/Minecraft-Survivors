@@ -1,0 +1,298 @@
+[gd_scene format=3 uid="uid://cficm7tnvdoqs"]
+
+[ext_resource type="Script" uid="uid://dnw2ymho4gm78" path="res://scripts/ui/lobby_panel.gd" id="1_script"]
+
+[node name="LobbyPanel" type="CanvasLayer" unique_id=1119690357]
+process_mode = 3
+layer = 45
+script = ExtResource("1_script")
+
+[node name="Root" type="Control" parent="." unique_id=217600270]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DimBg" type="ColorRect" parent="Root" unique_id=2104848178]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.04, 0.82)
+
+[node name="Center" type="CenterContainer" parent="Root" unique_id=675415543]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/Center" unique_id=1168524123]
+custom_minimum_size = Vector2(1120, 642)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/Center/Panel" unique_id=1566475022]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Root/Center/Panel/VBox" unique_id=27139290]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Root/Center/Panel/VBox/Header" unique_id=1981989782]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.46, 0.96, 0.62, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 28
+text = "局域网双人联机"
+
+[node name="StatusLabel" type="Label" parent="Root/Center/Panel/VBox/Header" unique_id=989754078]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.9, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
+text = "等待创建或加入房间"
+horizontal_alignment = 2
+
+[node name="CloseButton" type="Button" parent="Root/Center/Panel/VBox/Header" unique_id=1066456866]
+custom_minimum_size = Vector2(150, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "返回主菜单"
+
+[node name="ModeRow" type="HBoxContainer" parent="Root/Center/Panel/VBox" unique_id=1679092375]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModeTitleLabel" type="Label" parent="Root/Center/Panel/VBox/ModeRow" unique_id=309429042]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
+theme_override_font_sizes/font_size = 15
+text = "联机模式（房主选择）："
+
+[node name="StandardModeBtn" type="Button" parent="Root/Center/Panel/VBox/ModeRow" unique_id=867433990]
+custom_minimum_size = Vector2(190, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "标准模式（20分钟）"
+
+[node name="FastModeBtn" type="Button" parent="Root/Center/Panel/VBox/ModeRow" unique_id=492709975]
+custom_minimum_size = Vector2(190, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "快速模式（10分钟）"
+
+[node name="ModeHintLabel" type="Label" parent="Root/Center/Panel/VBox/ModeRow" unique_id=156821095]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.75, 0.8, 0.86, 1)
+theme_override_font_sizes/font_size = 13
+text = "仅 2 人双排；客机不可修改房主选择的模式"
+horizontal_alignment = 2
+
+[node name="Body" type="HBoxContainer" parent="Root/Center/Panel/VBox" unique_id=307261872]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftColumn" type="VBoxContainer" parent="Root/Center/Panel/VBox/Body" unique_id=1516600942]
+custom_minimum_size = Vector2(382, 0)
+layout_mode = 2
+
+[node name="HomePanel" type="PanelContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn" unique_id=1702786905]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="HomeVBox" type="VBoxContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel" unique_id=2143854707]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="HomeTitleLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1729132762]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 1, 0.62, 1)
+theme_override_font_sizes/font_size = 18
+text = "创建或加入房间"
+horizontal_alignment = 1
+
+[node name="CreateHostButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1929028755]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "创建房间（UDP 24565）"
+
+[node name="LanTitleRow" type="HBoxContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1191984479]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LanTitleLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox/LanTitleRow" unique_id=93667843]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.82, 0.88, 0.94, 1)
+theme_override_font_sizes/font_size = 15
+text = "局域网房间（自动发现端口 24566）"
+
+[node name="RefreshRoomsButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox/LanTitleRow" unique_id=412372920]
+custom_minimum_size = Vector2(92, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "刷新列表"
+
+[node name="RoomList" type="ItemList" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1460162976]
+custom_minimum_size = Vector2(0, 170)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 13
+auto_height = true
+
+[node name="JoinSelectedButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=739754309]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+disabled = true
+text = "加入所选房间"
+
+[node name="DirectTitleLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1674209161]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.94, 1)
+theme_override_font_sizes/font_size = 15
+text = "手动输入房主 IP 直连"
+
+[node name="DirectRow" type="HBoxContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=1011905976]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="IpLineEdit" type="LineEdit" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox/DirectRow" unique_id=1849935529]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+placeholder_text = "例如 127.0.0.1 或 192.168.1.20"
+
+[node name="DirectJoinButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox/DirectRow" unique_id=646998579]
+custom_minimum_size = Vector2(94, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "IP 直连"
+
+[node name="HintLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/HomePanel/HomeVBox" unique_id=121315738]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.76, 0.82, 1)
+theme_override_font_sizes/font_size = 12
+text = "房主创建房间后，客机可从局域网列表选择并加入；同一台电脑测试请使用 127.0.0.1。"
+autowrap_mode = 3
+
+[node name="RoomPanel" type="PanelContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn" unique_id=963880546]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RoomVBox" type="VBoxContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel" unique_id=916008477]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RoomTitleLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox" unique_id=583945796]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5, 1, 0.62, 1)
+theme_override_font_sizes/font_size = 18
+text = "等待联机房间"
+horizontal_alignment = 1
+
+[node name="RoomInfoLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox" unique_id=610287900]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.96, 1)
+theme_override_font_sizes/font_size = 13
+text = "模式：标准模式"
+autowrap_mode = 3
+
+[node name="PlayersLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox" unique_id=60534451]
+custom_minimum_size = Vector2(0, 132)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.95, 0.92, 1)
+theme_override_font_sizes/font_size = 15
+text = "P1（房主）：等待中
+P2（客机）：等待中"
+autowrap_mode = 3
+
+[node name="RoomHintLabel" type="Label" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox" unique_id=470344088]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(1, 0.9, 0.55, 1)
+theme_override_font_sizes/font_size = 13
+text = "等待玩家加入"
+autowrap_mode = 3
+
+[node name="RoomButtons" type="VBoxContainer" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox" unique_id=139857415]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReadyButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox/RoomButtons" unique_id=1251462040]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "准备"
+
+[node name="StartButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox/RoomButtons" unique_id=1266382997]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.5, 1)
+theme_override_font_sizes/font_size = 18
+text = "开始双排（需 2 人就绪）"
+
+[node name="LeaveRoomButton" type="Button" parent="Root/Center/Panel/VBox/Body/LeftColumn/RoomPanel/RoomVBox/RoomButtons" unique_id=110621853]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "退出房间"
+
+[node name="RightColumn" type="PanelContainer" parent="Root/Center/Panel/VBox/Body" unique_id=1863687823]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightVBox" type="VBoxContainer" parent="Root/Center/Panel/VBox/Body/RightColumn" unique_id=340488982]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CharTitleLabel" type="Label" parent="Root/Center/Panel/VBox/Body/RightColumn/RightVBox" unique_id=453218841]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.55, 1)
+theme_override_font_sizes/font_size = 19
+text = "选择你的角色"
+horizontal_alignment = 1
+
+[node name="CharHintLabel" type="Label" parent="Root/Center/Panel/VBox/Body/RightColumn/RightVBox" unique_id=480758527]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.84, 0.9, 1)
+theme_override_font_sizes/font_size = 13
+text = "创建或加入房间后，可选择自己已解锁的角色；准备后不可更换。"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CharGrid" type="GridContainer" parent="Root/Center/Panel/VBox/Body/RightColumn/RightVBox" unique_id=430574976]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="SelectedCharLabel" type="Label" parent="Root/Center/Panel/VBox/Body/RightColumn/RightVBox" unique_id=1287572316]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.86, 0.9, 0.95, 1)
+theme_override_font_sizes/font_size = 14
+text = "当前角色：Steve（剑士）"
+autowrap_mode = 3
+
+[node name="FooterLabel" type="Label" parent="Root/Center/Panel/VBox" unique_id=1212096258]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.77, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = "联机提示：请允许 Windows 防火墙放行 UDP 24565（游戏同步）与 24566（局域网房间发现）；同一台电脑双开可用 IP 127.0.0.1 测试。"
+horizontal_alignment = 1
+autowrap_mode = 3

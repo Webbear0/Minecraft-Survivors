@@ -10,7 +10,7 @@ const KNOCKBACKS: Array[float] = [170.0, 185.0, 200.0, 220.0, 245.0]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -21,7 +21,7 @@ func _try_fire() -> bool:
 	var idx: int = mini(weapon_level - 1, DAMAGES.size() - 1)
 	var count: int = SLAM_COUNTS[idx]
 	# 移速冲锋加成：移动速度越高，重锤落地粉碎威力越高（封顶 +35%）
-	var spd_bonus: float = 1.0 + clampf((GameState.speed_mult - 1.0) * 0.85, 0.0, 0.35)
+	var spd_bonus: float = 1.0 + clampf((get_owner_speed_mult() - 1.0) * 0.85, 0.0, 0.35)
 	var dmg: int = calc_damage(DAMAGES[idx] * spd_bonus)
 	var rad: float = calc_area(RADII[idx])
 	var kb: float = KNOCKBACKS[idx]
@@ -55,3 +55,8 @@ func _spawn_slam(pos: Vector2, dmg: int, rad: float, kb: float) -> void:
 	slam.setup(pos, dmg, rad, 0.50, kb, false)
 	container.add_child(slam)
 	AudioManager.play("sweep", -9.0, 0.72, 0.06)
+	NetworkManager.send_weapon_visual("mace", {
+		"owner_peer_id": owner_peer_id,
+		"target_x": pos.x, "target_y": pos.y,
+		"radius": rad, "center_ratio": 0.50, "starfall": false,
+	}, "sweep", -9.0, 0.72, 0.06)

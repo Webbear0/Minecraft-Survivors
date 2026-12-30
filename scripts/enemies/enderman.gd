@@ -54,6 +54,7 @@ func _compute_move_velocity(to_player: Vector2, dist: float, delta: float) -> Ve
 func _teleport_near_player() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
+	var old_pos: Vector2 = global_position
 
 	var effects := get_tree().get_first_node_in_group("effects_container")
 	if effects == null:
@@ -84,3 +85,5 @@ func _teleport_near_player() -> void:
 		new_fx.setup(22.0, Color(0.82, 0.35, 1.0), Color(1.0, 0.65, 1.0))
 	_flash_timer = 0.16
 	sprite.modulate = Color(1.35, 0.65, 1.75, 1.0)
+	if NetworkManager.is_online and NetworkManager.is_host and net_id > 0:
+		NetworkManager.notify_enemy_teleport(net_id, old_pos, global_position)

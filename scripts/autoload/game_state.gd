@@ -25,6 +25,8 @@ signal audio_settings_changed()
 signal unlocks_changed()
 
 const SAVE_PATH: String = "user://save_data.json"
+const PLAYER_RUN_DATA_SCRIPT: Script = preload("res://scripts/data/player_run_data.gd")
+const DEFAULT_PEER_ID: int = 1
 const MAX_WEAPON_SLOTS: int = 5
 const MAX_PASSIVE_SLOTS: int = 5
 const LEVELUP_EVOLUTION_CHANCE: float = 0.18
@@ -573,16 +575,8 @@ const PASSIVE_DEFS: Dictionary = {
 	}
 }
 
-# 局外持久状态
+# 账号级局外持久状态
 var diamonds: int = 0
-var meta_upgrades: Dictionary = {
-	"weapon_t1_gold": false,
-	"weapon_t2_copper": false,
-	"armor_t1_copper": false,
-	"armor_t2_gold": false,
-	"unlock_crossbow": false,
-}
-var equipped_ranged: String = "bow"  # "bow" 或 "crossbow"
 var game_mode: String = "normal"  # "normal" (20分钟) 或 "fast" (10分钟快速)
 var unlocked_characters: Dictionary = {
 	"steve": true,
@@ -602,10 +596,13 @@ var audio_settings: Dictionary = {
 }
 var save_disabled: bool = false
 
-# 局内即时状态
-var selected_character: String = "steve"
-var max_hp: int = 20
-var hp: int = 20
+# 多玩家注册表：peer_id -> PlayerRunData；单机旧接口默认映射到 peer_id = 1
+var _player_runs: Dictionary = {}
+var player_configs: Array[Dictionary] = []
+var network_mode_override: bool = false
+var active_peer_scope: int = DEFAULT_PEER_ID
+
+# 共享/权威的局内即时状态
 var level: int = 1
 var xp: int = 0
 var xp_to_next: int = 10
@@ -618,40 +615,288 @@ var current_wave: int = 1
 var is_game_over: bool = false
 var is_victory: bool = false
 
-var weapons: Dictionary = {}
-var passives: Dictionary = {}
-var enchants: Dictionary = {}
-var absorption_hp: int = 0
-var _mending_xp_acc: int = 0
 var _xp_frac_acc: float = 0.0
 
-var speed_mult: float = 1.0
-var cooldown_mult: float = 1.0
-var damage_mult: float = 1.0
-var area_mult: float = 1.0
-var pickup_radius_mult: float = 1.0
-var xp_gain_mult: float = 1.0
-var armor_reduction: int = 0
 var enemy_freeze_timer: float = 0.0
-var poison_timer: float = 0.0
-var _poison_tick_timer: float = 0.0
-var _poison_dps: int = 1
 var _soft_light_tex: GradientTexture2D = null
-var _consumed_totem: bool = false
-var _consumed_evos: Dictionary = {}
-var rerolls_left: int = 1
-var skips_left: int = 1
 var boss_active: bool = false
 var boss_victory_pending: bool = false
 var pending_victory_after_chest: bool = false
 var _boss_diamonds_granted: bool = false
-var _first_upgrade_pending: bool = true
 var _active_modal: String = ""
 var _modal_queue: Array[Dictionary] = []
 
+# 单机兼容属性：原有调用继续零破坏，实际读写 peer_id = 1 的 PlayerRunData
+var meta_upgrades: Dictionary:
+	get:
+		return _get_default_player_data().meta_upgrades
+	set(value):
+		_get_default_player_data().meta_upgrades = value
+
+var equipped_ranged: String:
+	get:
+		return _get_default_player_data().equipped_ranged
+	set(value):
+		_get_default_player_data().equipped_ranged = value
+
+var selected_character: String:
+	get:
+		return _get_default_player_data().selected_character
+	set(value):
+		_get_default_player_data().selected_character = value
+
+var max_hp: int:
+	get:
+		return _get_default_player_data().max_hp
+	set(value):
+		_get_default_player_data().max_hp = value
+
+var hp: int:
+	get:
+		return _get_default_player_data().hp
+	set(value):
+		_get_default_player_data().hp = value
+
+var absorption_hp: int:
+	get:
+		return _get_default_player_data().absorption_hp
+	set(value):
+		_get_default_player_data().absorption_hp = value
+
+var is_alive: bool:
+	get:
+		return _get_default_player_data().is_alive
+	set(value):
+		_get_default_player_data().is_alive = value
+
+var weapons: Dictionary:
+	get:
+		return _get_default_player_data().weapons
+	set(value):
+		_get_default_player_data().weapons = value
+
+var passives: Dictionary:
+	get:
+		return _get_default_player_data().passives
+	set(value):
+		_get_default_player_data().passives = value
+
+var enchants: Dictionary:
+	get:
+		return _get_default_player_data().enchants
+	set(value):
+		_get_default_player_data().enchants = value
+
+var _mending_xp_acc: int:
+	get:
+		return _get_default_player_data().mending_xp_acc
+	set(value):
+		_get_default_player_data().mending_xp_acc = value
+
+var speed_mult: float:
+	get:
+		return _get_default_player_data().speed_mult
+	set(value):
+		_get_default_player_data().speed_mult = value
+
+var cooldown_mult: float:
+	get:
+		return _get_default_player_data().cooldown_mult
+	set(value):
+		_get_default_player_data().cooldown_mult = value
+
+var damage_mult: float:
+	get:
+		return _get_default_player_data().damage_mult
+	set(value):
+		_get_default_player_data().damage_mult = value
+
+var area_mult: float:
+	get:
+		return _get_default_player_data().area_mult
+	set(value):
+		_get_default_player_data().area_mult = value
+
+var pickup_radius_mult: float:
+	get:
+		return _get_default_player_data().pickup_radius_mult
+	set(value):
+		_get_default_player_data().pickup_radius_mult = value
+
+var xp_gain_mult: float:
+	get:
+		return _get_default_player_data().xp_gain_mult
+	set(value):
+		_get_default_player_data().xp_gain_mult = value
+
+var armor_reduction: int:
+	get:
+		return _get_default_player_data().armor_reduction
+	set(value):
+		_get_default_player_data().armor_reduction = value
+
+var poison_timer: float:
+	get:
+		return _get_default_player_data().poison_timer
+	set(value):
+		_get_default_player_data().poison_timer = value
+
+var _poison_tick_timer: float:
+	get:
+		return _get_default_player_data().poison_tick_timer
+	set(value):
+		_get_default_player_data().poison_tick_timer = value
+
+var _poison_dps: int:
+	get:
+		return _get_default_player_data().poison_dps
+	set(value):
+		_get_default_player_data().poison_dps = value
+
+var _consumed_totem: bool:
+	get:
+		return _get_default_player_data().consumed_totem
+	set(value):
+		_get_default_player_data().consumed_totem = value
+
+var _consumed_evos: Dictionary:
+	get:
+		return _get_default_player_data().consumed_evos
+	set(value):
+		_get_default_player_data().consumed_evos = value
+
+var rerolls_left: int:
+	get:
+		return _get_default_player_data().rerolls_left
+	set(value):
+		_get_default_player_data().rerolls_left = value
+
+var skips_left: int:
+	get:
+		return _get_default_player_data().skips_left
+	set(value):
+		_get_default_player_data().skips_left = value
+
+var _first_upgrade_pending: bool:
+	get:
+		return _get_default_player_data().first_upgrade_pending
+	set(value):
+		_get_default_player_data().first_upgrade_pending = value
+
 
 func _ready() -> void:
+	get_player_data(DEFAULT_PEER_ID)
 	load_save()
+
+
+# ---------------------------------------------------------------------------
+# 多玩家数据注册表与节点查询（单机默认 peer_id = 1）
+# ---------------------------------------------------------------------------
+
+func get_player_data(peer_id: int = DEFAULT_PEER_ID):
+	if not _player_runs.has(peer_id):
+		_player_runs[peer_id] = PLAYER_RUN_DATA_SCRIPT.new(peer_id)
+	return _player_runs[peer_id]
+
+
+func set_active_peer_scope(peer_id: int) -> void:
+	active_peer_scope = peer_id if peer_id > 0 else DEFAULT_PEER_ID
+
+
+func get_active_peer_scope() -> int:
+	return active_peer_scope
+
+
+func _resolve_peer(peer_id: int) -> int:
+	return active_peer_scope if peer_id <= 0 else peer_id
+
+
+func _get_default_player_data():
+	return get_player_data(active_peer_scope)
+
+
+func get_run_player_configs() -> Array[Dictionary]:
+	var configs: Array[Dictionary] = []
+	if player_configs.is_empty():
+		configs.append({
+			"peer_id": DEFAULT_PEER_ID,
+			"character_id": _get_default_player_data().selected_character
+		})
+		return configs
+	for cfg: Dictionary in player_configs:
+		var entry: Dictionary = cfg.duplicate(true)
+		var pid: int = int(entry.get("peer_id", DEFAULT_PEER_ID))
+		entry["peer_id"] = pid
+		if not entry.has("character_id"):
+			entry["character_id"] = get_player_data(pid).selected_character
+		configs.append(entry)
+	return configs
+
+
+func get_all_players() -> Array[Node2D]:
+	var players: Array[Node2D] = []
+	if not is_inside_tree():
+		return players
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		if node is Node2D:
+			players.append(node as Node2D)
+	players.sort_custom(Callable(self, "_compare_player_peer_id"))
+	return players
+
+
+func get_all_alive_players() -> Array[Node2D]:
+	var alive_players: Array[Node2D] = []
+	for player: Node2D in get_all_players():
+		if is_player_alive(get_player_peer_id(player)):
+			alive_players.append(player)
+	return alive_players
+
+
+func get_player_node(peer_id: int = DEFAULT_PEER_ID) -> Node2D:
+	for player: Node2D in get_all_players():
+		if get_player_peer_id(player) == peer_id:
+			return player
+	return null
+
+
+func get_local_player_node() -> Node2D:
+	var local_peer_id: int = DEFAULT_PEER_ID
+	if is_inside_tree():
+		var network_manager: Node = get_node_or_null("/root/NetworkManager")
+		if network_manager != null and bool(network_manager.get("is_online")) and int(network_manager.get("local_peer_id")) > 0:
+			local_peer_id = int(network_manager.get("local_peer_id"))
+	var local_player: Node2D = get_player_node(local_peer_id)
+	if local_player != null:
+		return local_player
+	return get_nearest_alive_player(Vector2.ZERO)
+
+
+func get_nearest_alive_player(world_pos: Vector2) -> Node2D:
+	var best_player: Node2D = null
+	var best_dist_sq: float = INF
+	for player: Node2D in get_all_alive_players():
+		var dist_sq: float = world_pos.distance_squared_to(player.global_position)
+		if dist_sq < best_dist_sq:
+			best_dist_sq = dist_sq
+			best_player = player
+	return best_player
+
+
+func get_player_peer_id(player: Node) -> int:
+	if player == null:
+		return DEFAULT_PEER_ID
+	var value: Variant = player.get("owner_peer_id")
+	if value == null:
+		return DEFAULT_PEER_ID
+	return int(value)
+
+
+func is_player_alive(peer_id: int) -> bool:
+	return get_player_data(peer_id).is_alive
+
+
+func _compare_player_peer_id(a: Node2D, b: Node2D) -> bool:
+	return get_player_peer_id(a) < get_player_peer_id(b)
 
 
 # ---------------------------------------------------------------------------
@@ -750,8 +995,9 @@ func add_diamonds(amount: int) -> void:
 	diamonds_changed.emit(diamonds)
 
 
-func has_shop_upgrade(key: String) -> bool:
-	return bool(meta_upgrades.get(key, false))
+func has_shop_upgrade(key: String, peer_id: int = 0) -> bool:
+	peer_id = _resolve_peer(peer_id)
+	return bool(get_player_data(peer_id).meta_upgrades.get(key, false))
 
 
 func get_shop_item(item_id: String) -> Dictionary:
@@ -795,10 +1041,11 @@ func set_equipped_ranged(mode: String) -> bool:
 # 5 阶动态材质查询（剑 / 斧 / 矛 / 护甲 / 远程武器）
 # ---------------------------------------------------------------------------
 
-func _build_tiered_weapon_info(lv: int, labels: Dictionary, icons: Dictionary) -> Dictionary:
+func _build_tiered_weapon_info(lv: int, labels: Dictionary, icons: Dictionary, peer_id: int = 0) -> Dictionary:
+	peer_id = _resolve_peer(peer_id)
 	var clv: int = clampi(lv, 1, 5)
-	var gold_t1: bool = has_shop_upgrade("weapon_t1_gold")
-	var copper_t2: bool = has_shop_upgrade("weapon_t2_copper")
+	var gold_t1: bool = has_shop_upgrade("weapon_t1_gold", peer_id)
+	var copper_t2: bool = has_shop_upgrade("weapon_t2_copper", peer_id)
 	var bonus_dmg: int = (3 if gold_t1 else 0) + (3 if (copper_t2 and clv >= 2) else 0)
 	var cd_scale: float = (0.94 if gold_t1 else 1.0) * (0.95 if (copper_t2 and clv >= 2) else 1.0)
 	var tier_key: String = ""
@@ -828,7 +1075,7 @@ func _build_tiered_weapon_info(lv: int, labels: Dictionary, icons: Dictionary) -
 	}
 
 
-func get_sword_tier_info(lv: int) -> Dictionary:
+func get_sword_tier_info(lv: int, peer_id: int = 0) -> Dictionary:
 	return _build_tiered_weapon_info(lv, {
 		"wood": "木剑", "gold": "金剑", "stone": "石剑", "copper": "铜剑",
 		"iron": "铁剑", "diamond": "钻石剑", "netherite": "下界合金剑"
@@ -840,10 +1087,10 @@ func get_sword_tier_info(lv: int) -> Dictionary:
 		"iron": "res://assets/textures/items/iron_sword.png",
 		"diamond": "res://assets/textures/items/diamond_sword.png",
 		"netherite": "res://assets/textures/items/netherite_sword.png"
-	})
+	}, peer_id)
 
 
-func get_axe_tier_info(lv: int) -> Dictionary:
+func get_axe_tier_info(lv: int, peer_id: int = 0) -> Dictionary:
 	return _build_tiered_weapon_info(lv, {
 		"wood": "木斧", "gold": "金斧", "stone": "石斧", "copper": "铜斧",
 		"iron": "铁斧", "diamond": "钻石斧", "netherite": "下界合金斧"
@@ -855,10 +1102,10 @@ func get_axe_tier_info(lv: int) -> Dictionary:
 		"iron": "res://assets/textures/items/iron_axe.png",
 		"diamond": "res://assets/textures/items/diamond_axe.png",
 		"netherite": "res://assets/textures/items/netherite_axe.png"
-	})
+	}, peer_id)
 
 
-func get_spear_tier_info(lv: int) -> Dictionary:
+func get_spear_tier_info(lv: int, peer_id: int = 0) -> Dictionary:
 	return _build_tiered_weapon_info(lv, {
 		"wood": "木矛", "gold": "金矛", "stone": "石矛", "copper": "铜矛",
 		"iron": "铁矛", "diamond": "钻石矛", "netherite": "下界合金矛"
@@ -870,13 +1117,14 @@ func get_spear_tier_info(lv: int) -> Dictionary:
 		"iron": "res://assets/textures/items/iron_spear.png",
 		"diamond": "res://assets/textures/items/diamond_spear.png",
 		"netherite": "res://assets/textures/items/netherite_spear.png"
-	})
+	}, peer_id)
 
 
-func get_armor_tier_info(lv: int) -> Dictionary:
+func get_armor_tier_info(lv: int, peer_id: int = 0) -> Dictionary:
+	peer_id = _resolve_peer(peer_id)
 	var clv: int = clampi(lv, 1, 5)
-	var copper_t1: bool = has_shop_upgrade("armor_t1_copper")
-	var gold_t2: bool = has_shop_upgrade("armor_t2_gold")
+	var copper_t1: bool = has_shop_upgrade("armor_t1_copper", peer_id)
+	var gold_t2: bool = has_shop_upgrade("armor_t2_gold", peer_id)
 	var reduction: int = clv + (1 if copper_t1 else 0) + (1 if (gold_t2 and clv >= 2) else 0)
 	match clv:
 		1:
@@ -895,25 +1143,37 @@ func get_armor_tier_info(lv: int) -> Dictionary:
 			return {"tier": "netherite", "name": "下界合金甲", "icon": "res://assets/textures/items/netherite_chestplate.png", "reduction": reduction}
 
 
-func is_crossbow_equipped() -> bool:
-	return equipped_ranged == "crossbow" and has_shop_upgrade("unlock_crossbow")
+func get_armor_tier_for_player(peer_id: int = 0) -> String:
+	peer_id = _resolve_peer(peer_id)
+	var data = get_player_data(peer_id)
+	var armor_lv: int = int(data.passives.get("armor", 0))
+	if armor_lv <= 0:
+		return ""
+	return str(get_armor_tier_info(armor_lv, peer_id).get("tier", ""))
+
+
+func is_crossbow_equipped(peer_id: int = 0) -> bool:
+	peer_id = _resolve_peer(peer_id)
+	var data = get_player_data(peer_id)
+	return data.equipped_ranged == "crossbow" and bool(data.meta_upgrades.get("unlock_crossbow", false))
 
 
 func get_item_enchant(slot_id: String) -> String:
 	return str(enchants.get(slot_id, ""))
 
 
-func has_enchant(slot_id: String, enchant_id: String) -> bool:
-	return get_item_enchant(slot_id) == enchant_id
+func has_enchant(slot_id: String, enchant_id: String, peer_id: int = 0) -> bool:
+	peer_id = _resolve_peer(peer_id)
+	return str(get_player_data(peer_id).enchants.get(slot_id, "")) == enchant_id
 
 
 func get_effective_total_hp() -> int:
 	return maxi(0, hp) + maxi(0, absorption_hp)
 
 
-func get_ranged_display_info(lv: int) -> Dictionary:
+func get_ranged_display_info(lv: int, peer_id: int = 0) -> Dictionary:
 	var clv: int = clampi(lv, 1, 5)
-	if is_crossbow_equipped():
+	if is_crossbow_equipped(peer_id):
 		var descs: Array[String] = [
 			"解锁重弩：射出 2 穿透强力普通箭矢（升级加穿透与直伤，5 级觉醒爆炸）",
 			"穿透提升至 3，单箭直伤提高至 19",
@@ -1030,32 +1290,33 @@ func get_available_evolutions() -> Array:
 	return result
 
 
-func get_item_display_info(category: String, item_id: String, lv: int) -> Dictionary:
+func get_item_display_info(category: String, item_id: String, lv: int, peer_id: int = 0) -> Dictionary:
+	peer_id = _resolve_peer(peer_id)
 	var clv: int = clampi(lv, 1, 5)
 	if EVOLUTION_DEFS.has(item_id):
 		var edef: Dictionary = EVOLUTION_DEFS[item_id]
 		return {"name": edef["name"], "icon": edef["icon"], "desc": edef["desc"]}
 	if category == "weapon":
 		if item_id == "sword":
-			var info: Dictionary = get_sword_tier_info(clv)
+			var info: Dictionary = get_sword_tier_info(clv, peer_id)
 			var lvl_descs: Array = WEAPON_DEFS["sword"]["desc_levels"]
 			return {"name": info["name"], "icon": info["icon"], "desc": lvl_descs[clv - 1]}
 		elif item_id == "axe":
-			var info: Dictionary = get_axe_tier_info(clv)
+			var info: Dictionary = get_axe_tier_info(clv, peer_id)
 			var lvl_descs: Array = WEAPON_DEFS["axe"]["desc_levels"]
 			return {"name": info["name"], "icon": info["icon"], "desc": lvl_descs[clv - 1]}
 		elif item_id == "spear":
-			var info: Dictionary = get_spear_tier_info(clv)
+			var info: Dictionary = get_spear_tier_info(clv, peer_id)
 			var lvl_descs: Array = WEAPON_DEFS["spear"]["desc_levels"]
 			return {"name": info["name"], "icon": info["icon"], "desc": lvl_descs[clv - 1]}
 		elif item_id == "ranged":
-			return get_ranged_display_info(clv)
+			return get_ranged_display_info(clv, peer_id)
 		var def: Dictionary = WEAPON_DEFS[item_id]
 		var desc_w: String = def["desc_levels"][clv - 1] if def.has("desc_levels") else def["desc_unlock"]
 		return {"name": def["name"], "icon": def["icon"], "desc": desc_w}
 
 	if item_id == "armor":
-		var info: Dictionary = get_armor_tier_info(clv)
+		var info: Dictionary = get_armor_tier_info(clv, peer_id)
 		return {
 			"name": info["name"],
 			"icon": info["icon"],
@@ -1082,14 +1343,38 @@ func get_base_max_hp() -> int:
 
 
 func reset_run() -> void:
+	active_peer_scope = DEFAULT_PEER_ID
 	last_run_unlocks.clear()
-	if not is_character_unlocked(selected_character):
+	if not network_mode_override and not is_character_unlocked(selected_character):
 		selected_character = "steve"
-	if game_mode == "fast" and not is_mode_unlocked("fast"):
+	if game_mode == "fast" and not is_mode_unlocked("fast") and not network_mode_override:
 		game_mode = "normal"
-	var cdef: Dictionary = get_character_def()
-	max_hp = int(cdef.get("base_hp", 20))
-	hp = max_hp
+
+	var configured_ids: Array[int] = []
+	for cfg: Dictionary in get_run_player_configs():
+		var peer_id: int = int(cfg.get("peer_id", DEFAULT_PEER_ID))
+		var player_data = get_player_data(peer_id)
+		var character_id: String = str(cfg.get("character_id", ""))
+		if character_id == "":
+			character_id = str(player_data.selected_character)
+		if peer_id == DEFAULT_PEER_ID:
+			if not network_mode_override and not is_character_unlocked(character_id):
+				character_id = "steve"
+		elif not CHARACTER_DEFS.has(character_id):
+			character_id = "steve"
+		player_data.reset_run_state()
+		player_data.selected_character = character_id
+		var cdef: Dictionary = get_character_def(character_id)
+		player_data.max_hp = int(cdef.get("base_hp", 20))
+		player_data.hp = player_data.max_hp
+		var starter: String = str(cdef.get("starter_weapon", "sword"))
+		player_data.weapons = {starter: 1}
+		_recalc_passives(peer_id)
+		configured_ids.append(peer_id)
+	for existing_id: int in _player_runs.keys():
+		if not configured_ids.has(int(existing_id)):
+			_player_runs.erase(existing_id)
+
 	level = 1
 	xp = 0
 	xp_to_next = _calc_xp_needed(1)
@@ -1103,29 +1388,17 @@ func reset_run() -> void:
 	if get_tree() != null:
 		get_tree().paused = false
 	enemy_freeze_timer = 0.0
-	poison_timer = 0.0
-	_poison_tick_timer = 0.0
-	_poison_dps = 1
-	_consumed_totem = false
-	_consumed_evos.clear()
-	rerolls_left = 1
-	skips_left = 1
 	boss_active = false
 	boss_victory_pending = false
 	pending_victory_after_chest = false
 	_boss_diamonds_granted = false
-	_first_upgrade_pending = true
 	_active_modal = ""
 	_modal_queue.clear()
-
-	var starter: String = cdef.get("starter_weapon", "sword")
-	weapons = {starter: 1}
-	passives = {}
-	enchants = {}
-	absorption_hp = 0
-	_mending_xp_acc = 0
 	_xp_frac_acc = 0.0
-	_recalc_passives()
+	if is_inside_tree():
+		var network_manager: Node = get_node_or_null("/root/NetworkManager")
+		if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("match_in_progress")):
+			active_peer_scope = DEFAULT_PEER_ID if bool(network_manager.get("is_host")) else int(network_manager.get("local_peer_id"))
 
 	hp_changed.emit(hp, max_hp)
 	xp_changed.emit(xp, xp_to_next, level)
@@ -1261,33 +1534,62 @@ func _calc_xp_needed(lv: int) -> int:
 	return 11 + (lv - 1) * 10 + int(pow(float(lv), 1.38))
 
 
-func add_xp(amount: int) -> void:
+func add_xp(amount: int, collector_peer_id: int = 0) -> void:
 	if is_game_over:
 		return
+	var collector: int = _resolve_peer(collector_peer_id)
+	var collector_data = get_player_data(collector)
 	var gained: int = 0
 	if amount > 0:
 		var lv_scale: float = HIGH_LEVEL_XP_SCALE if level >= HIGH_LEVEL_XP_THRESHOLD else 1.0
-		_xp_frac_acc += float(amount) * xp_gain_mult * lv_scale
+		_xp_frac_acc += float(amount) * float(collector_data.xp_gain_mult) * lv_scale
 		gained = int(floor(_xp_frac_acc + 0.0001))
 		_xp_frac_acc = maxf(0.0, _xp_frac_acc - float(gained))
 	xp += gained
-	if gained > 0 and has_enchant("armor", "mending"):
+	if gained > 0 and has_enchant("armor", "mending", collector):
+		var previous_scope: int = active_peer_scope
+		if previous_scope != collector:
+			active_peer_scope = collector
 		_apply_mending_xp(gained)
+		active_peer_scope = previous_scope
 	if xp >= xp_to_next:
 		# 已有弹窗开启时延后抽卡，避免基于旧装备提前生成过期或超槽选项
 		if _active_modal != "":
 			xp_changed.emit(xp, xp_to_next, level)
+			_notify_network_team_progress()
 			return
 		xp -= xp_to_next
 		level += 1
 		xp_to_next = _calc_xp_needed(level)
 		AudioManager.play("levelup", -4.0, 1.0, 0.0)
 		xp_changed.emit(xp, xp_to_next, level)
+		_notify_network_team_progress()
+		if _try_start_network_upgrade_round():
+			return
 		var options := roll_upgrade_options(3, is_all_equipment_maxed(), [], false, "levelup")
 		_first_upgrade_pending = false
 		enqueue_modal("upgrade", options)
 		return
 	xp_changed.emit(xp, xp_to_next, level)
+	_notify_network_team_progress()
+
+
+func _notify_network_team_progress() -> void:
+	if not is_inside_tree():
+		return
+	var network_manager: Node = get_node_or_null("/root/NetworkManager")
+	if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("is_host")):
+		network_manager.call("broadcast_team_progress")
+
+
+func _try_start_network_upgrade_round() -> bool:
+	if not is_inside_tree():
+		return false
+	var network_manager: Node = get_node_or_null("/root/NetworkManager")
+	if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("is_host")) and bool(network_manager.get("match_in_progress")) and bool(network_manager.call("has_remote_client")):
+		network_manager.call("start_upgrade_round")
+		return true
+	return false
 
 
 func _apply_mending_xp(gained: int) -> void:
@@ -1308,7 +1610,7 @@ func _apply_mending_xp(gained: int) -> void:
 		_mending_xp_acc = 0
 	if healed_red:
 		hp_changed.emit(hp, max_hp)
-		var player := get_tree().get_first_node_in_group("player") as Node2D
+		var player: Node2D = get_player_node(get_active_peer_scope())
 		if player != null:
 			spawn_floating_notice.emit(player.global_position + Vector2(0, -16), "+1 修补", Color(0.55, 1.0, 0.65), "res://assets/textures/ui/heart_full.png")
 
@@ -1371,7 +1673,7 @@ func use_skip() -> bool:
 		return false
 	skips_left -= 1
 	heal(4)
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player: Node2D = get_player_node(get_active_peer_scope())
 	if player != null:
 		spawn_floating_notice.emit(player.global_position + Vector2(0, -16), "+4 跳过", Color(0.55, 1.0, 0.65), "res://assets/textures/ui/heart_full.png")
 	return true
@@ -1387,14 +1689,23 @@ func trigger_enemy_freeze(duration: float = 3.0) -> void:
 	enemy_freeze_timer = maxf(enemy_freeze_timer, duration)
 	AudioManager.play("freeze", -4.0, 1.0, 0.04)
 	enemy_freeze_changed.emit(enemy_freeze_timer)
+	var network_manager: Node = get_node_or_null("/root/NetworkManager")
+	if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("is_host")):
+		network_manager.call("notify_enemy_freeze", enemy_freeze_timer)
 
 
 func begin_boss_victory_transition() -> void:
 	boss_victory_pending = true
-	poison_timer = 0.0
-	_poison_tick_timer = 0.0
-	_poison_dps = 1
-	poison_changed.emit(0.0)
+	var previous_scope: int = active_peer_scope
+	for peer_value: Variant in _player_runs.keys():
+		var peer_id: int = int(peer_value)
+		var peer_data = get_player_data(peer_id)
+		peer_data.poison_timer = 0.0
+		peer_data.poison_tick_timer = 0.0
+		peer_data.poison_dps = 1
+		active_peer_scope = peer_id
+		poison_changed.emit(0.0)
+	active_peer_scope = previous_scope
 	for atk in get_tree().get_nodes_in_group("enemy_attack"):
 		if is_instance_valid(atk):
 			atk.queue_free()
@@ -1450,7 +1761,12 @@ func take_damage(amount: int) -> void:
 	hp_changed.emit(hp, max_hp)
 	trigger_camera_shake.emit(6.5)
 	if hp <= 0:
-		finish_game(false)
+		is_alive = false
+		var network_manager: Node = get_node_or_null("/root/NetworkManager")
+		if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("is_host")) and bool(network_manager.get("match_in_progress")):
+			network_manager.call("handle_player_died", get_active_peer_scope())
+		else:
+			finish_game(false)
 
 
 func heal(amount: int) -> void:
@@ -1460,6 +1776,19 @@ func heal(amount: int) -> void:
 	hp = mini(max_hp, hp + amount)
 	if hp != prev:
 		hp_changed.emit(hp, max_hp)
+
+
+func heal_player_for(peer_id: int, amount: int) -> void:
+	if is_game_over or amount <= 0:
+		return
+	var data = get_player_data(peer_id)
+	var prev: int = int(data.hp)
+	data.hp = mini(int(data.max_hp), int(data.hp) + amount)
+	if int(data.hp) != prev:
+		var previous_scope: int = active_peer_scope
+		active_peer_scope = peer_id
+		hp_changed.emit(int(data.hp), int(data.max_hp))
+		active_peer_scope = previous_scope
 
 
 func register_damage(amount: int) -> void:
@@ -1490,7 +1819,7 @@ func _apply_poison_tick(dmg: int) -> void:
 		return
 	hp -= actual
 	hp_changed.emit(hp, max_hp)
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player: Node2D = get_player_node(get_active_peer_scope())
 	if player != null:
 		spawn_floating_text.emit(player.global_position + Vector2(0, -14), "-%d 剧毒" % actual, Color(0.38, 0.94, 0.35))
 
@@ -1502,16 +1831,29 @@ func update_time(delta: float) -> void:
 		enemy_freeze_timer = maxf(0.0, enemy_freeze_timer - delta)
 		enemy_freeze_changed.emit(enemy_freeze_timer)
 
-	if poison_timer > 0.0:
-		poison_timer = maxf(0.0, poison_timer - delta)
-		_poison_tick_timer += delta
-		if _poison_tick_timer >= 1.0:
-			_poison_tick_timer -= 1.0
-			_apply_poison_tick(_poison_dps)
-		if poison_timer <= 0.0:
-			_poison_tick_timer = 0.0
-			_poison_dps = 1
-		poison_changed.emit(poison_timer)
+	var poison_authority: bool = true
+	if is_inside_tree():
+		var poison_network: Node = get_node_or_null("/root/NetworkManager")
+		if poison_network != null and bool(poison_network.get("is_online")) and not bool(poison_network.get("is_host")):
+			poison_authority = false
+	if poison_authority:
+		for peer_value: Variant in _player_runs.keys():
+			var peer_id: int = int(peer_value)
+			var peer_data = get_player_data(peer_id)
+			if float(peer_data.poison_timer) <= 0.0:
+				continue
+			var previous_scope: int = active_peer_scope
+			active_peer_scope = peer_id
+			peer_data.poison_timer = maxf(0.0, float(peer_data.poison_timer) - delta)
+			peer_data.poison_tick_timer = float(peer_data.poison_tick_timer) + delta
+			if float(peer_data.poison_tick_timer) >= 1.0:
+				peer_data.poison_tick_timer = float(peer_data.poison_tick_timer) - 1.0
+				_apply_poison_tick(int(peer_data.poison_dps))
+			if float(peer_data.poison_timer) <= 0.0:
+				peer_data.poison_tick_timer = 0.0
+				peer_data.poison_dps = 1
+			poison_changed.emit(float(peer_data.poison_timer))
+			active_peer_scope = previous_scope
 
 	elapsed_time = minf(get_match_duration(), elapsed_time + delta)
 	current_wave = 1 + int(get_mc_elapsed_time() / 120.0)
@@ -1529,8 +1871,23 @@ func finish_game(victory: bool) -> void:
 		_process_victory_unlocks()
 	if victory and not _boss_diamonds_granted:
 		_boss_diamonds_granted = true
-		add_diamonds(get_victory_diamond_reward())
+		var reward: int = get_victory_diamond_reward()
+		var is_network_client: bool = false
+		if is_inside_tree():
+			var finish_network: Node = get_node_or_null("/root/NetworkManager")
+			if finish_network != null and bool(finish_network.get("is_online")) and not bool(finish_network.get("is_host")):
+				is_network_client = true
+		if is_network_client:
+			var host_run_diamonds: int = run_diamonds
+			add_diamonds(reward)
+			run_diamonds = host_run_diamonds
+		else:
+			add_diamonds(reward)
 	game_finished.emit(victory)
+	if is_inside_tree():
+		var network_manager: Node = get_node_or_null("/root/NetworkManager")
+		if network_manager != null and bool(network_manager.get("is_online")) and bool(network_manager.get("is_host")) and bool(network_manager.get("match_in_progress")):
+			network_manager.call("on_host_match_finished", victory)
 
 
 func _process_victory_unlocks() -> void:
@@ -1554,12 +1911,14 @@ func _process_victory_unlocks() -> void:
 		unlocks_changed.emit()
 
 
-func get_weapon_level(weapon_id: String) -> int:
-	return weapons.get(weapon_id, 0)
+func get_weapon_level(weapon_id: String, peer_id: int = 0) -> int:
+	peer_id = _resolve_peer(peer_id)
+	return int(get_player_data(peer_id).weapons.get(weapon_id, 0))
 
 
-func get_passive_level(passive_id: String) -> int:
-	return passives.get(passive_id, 0)
+func get_passive_level(passive_id: String, peer_id: int = 0) -> int:
+	peer_id = _resolve_peer(peer_id)
+	return int(get_player_data(peer_id).passives.get(passive_id, 0))
 
 
 func _get_effective_slot_limit(equipped: Dictionary, defs: Dictionary, slot_limit: int, blocked_ids: Dictionary = {}) -> int:
@@ -2003,7 +2362,7 @@ func apply_upgrade(option: Dictionary, check_overflow: bool = true) -> void:
 		_recalc_passives()
 		weapons_changed.emit()
 		AudioManager.play("levelup", -4.0, 1.18, 0.0)
-		var player := get_tree().get_first_node_in_group("player") as Node2D
+		var player: Node2D = get_player_node(get_active_peer_scope())
 		if player != null:
 			spawn_floating_notice.emit(player.global_position + Vector2(0, -24), "二合一：%s" % str(option.get("name", "")), Color(1.0, 0.84, 0.28), str(option.get("icon", "")))
 
@@ -2072,23 +2431,25 @@ func _check_overflow_xp() -> void:
 		add_xp(0)
 
 
-func _recalc_passives() -> void:
-	var cdef: Dictionary = get_character_def()
+func _recalc_passives(peer_id: int = 0) -> void:
+	peer_id = _resolve_peer(peer_id)
+	var data = get_player_data(peer_id)
+	var cdef: Dictionary = get_character_def(str(data.selected_character))
 	var base_spd: float = float(cdef.get("base_speed_mult", 1.0))
 	var base_mag: float = float(cdef.get("base_pickup_mult", 1.0))
-	speed_mult = base_spd * (1.0 + 0.12 * get_passive_level("swiftness"))
-	cooldown_mult = maxf(0.45, pow(0.93, float(get_passive_level("haste"))))
-	damage_mult = 1.0 + 0.15 * get_passive_level("might")
-	var area_lv: int = clampi(int(get_passive_level("area_boost")), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
-	var wis_lv: int = clampi(int(get_passive_level("wisdom")), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
-	area_mult = 1.0 + PASSIVE_STEP_BONUSES_10_30[area_lv]
-	pickup_radius_mult = base_mag * (1.0 + 0.35 * get_passive_level("magnet"))
-	xp_gain_mult = (1.0 + PASSIVE_STEP_BONUSES_10_30[wis_lv]) * (1.45 if is_fast_mode() else 1.0)
-	var armor_lv: int = get_passive_level("armor")
+	data.speed_mult = base_spd * (1.0 + 0.12 * int(data.passives.get("swiftness", 0)))
+	data.cooldown_mult = maxf(0.45, pow(0.93, float(data.passives.get("haste", 0))))
+	data.damage_mult = 1.0 + 0.15 * int(data.passives.get("might", 0))
+	var area_lv: int = clampi(int(data.passives.get("area_boost", 0)), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
+	var wis_lv: int = clampi(int(data.passives.get("wisdom", 0)), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
+	data.area_mult = 1.0 + PASSIVE_STEP_BONUSES_10_30[area_lv]
+	data.pickup_radius_mult = base_mag * (1.0 + 0.35 * int(data.passives.get("magnet", 0)))
+	data.xp_gain_mult = (1.0 + PASSIVE_STEP_BONUSES_10_30[wis_lv]) * (1.45 if is_fast_mode() else 1.0)
+	var armor_lv: int = int(data.passives.get("armor", 0))
 	if armor_lv > 0:
-		armor_reduction = int(get_armor_tier_info(armor_lv)["reduction"])
+		data.armor_reduction = int(get_armor_tier_info(armor_lv, peer_id)["reduction"])
 	else:
-		armor_reduction = 0
+		data.armor_reduction = 0
 
 
 func format_time(seconds: float) -> String:

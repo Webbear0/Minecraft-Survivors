@@ -13,7 +13,7 @@ const SLOW_FACTORS: Array[float] = [0.75, 0.70, 0.65, 0.58, 0.52]
 
 func _get_cooldown() -> float:
 	var idx: int = mini(weapon_level - 1, COOLDOWNS.size() - 1)
-	return COOLDOWNS[idx] * GameState.cooldown_mult
+	return COOLDOWNS[idx] * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -40,6 +40,13 @@ func _try_fire() -> bool:
 		var puddle: Area2D = PUDDLE_SCENE.instantiate()
 		puddle.setup(global_position, dest, dmg, radius, dur, tick_cd, slow, 4, false)
 		container.add_child(puddle)
+		NetworkManager.send_weapon_visual("puddle", {
+			"owner_peer_id": owner_peer_id,
+			"x": global_position.x, "y": global_position.y,
+			"to_x": dest.x, "to_y": dest.y,
+			"radius": radius, "duration": dur, "tick": tick_cd,
+			"slow": slow, "stacks": 4, "dragon": false,
+		})
 	return true
 
 

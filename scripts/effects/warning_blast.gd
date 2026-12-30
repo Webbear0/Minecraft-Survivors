@@ -7,6 +7,7 @@ var blast_radius: float = 42.0
 var delay_time: float = 0.95
 var damage: int = 5
 var ring_color: Color = Color(1.0, 0.16, 0.22)
+var visual_only: bool = false
 var _elapsed: float = 0.0
 var _detonated: bool = false
 
@@ -80,9 +81,9 @@ func _detonate() -> void:
 		effects.add_child(wave)
 		wave.setup(blast_radius, Color(0.95, 0.16, 0.28), Color(1.0, 0.44, 0.36))
 
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player != null and is_instance_valid(player):
-		if global_position.distance_squared_to(player.global_position) <= blast_radius * blast_radius:
-			if player.has_method("apply_explosion_damage"):
-				player.apply_explosion_damage(damage, global_position)
+	if not visual_only:
+		for player: Node2D in GameState.get_all_alive_players():
+			if global_position.distance_squared_to(player.global_position) <= blast_radius * blast_radius:
+				if player.has_method("apply_explosion_damage"):
+					player.apply_explosion_damage(damage, global_position)
 	queue_free()

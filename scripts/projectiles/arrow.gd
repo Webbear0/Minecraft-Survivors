@@ -15,6 +15,7 @@ var explode_damage: int = 0
 var explode_radius: float = 0.0
 var burn_duration: float = 0.0
 var burn_dps: int = 4
+var visual_only: bool = false
 
 var _has_exploded: bool = false
 var _hit_ids: Dictionary = {}
@@ -24,7 +25,12 @@ var _lifetime: float = 1.6
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+	else:
+		body_entered.connect(_on_body_entered)
 	_apply_visual()
 
 
@@ -79,6 +85,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if visual_only:
+		return
 	if body is TileMapLayer:
 		if is_crossbow_bolt and not _has_exploded and explode_damage > 0 and explode_radius > 0.0:
 			_trigger_single_explosion()
@@ -112,6 +120,8 @@ func _on_body_entered(body: Node2D) -> void:
 
 
 func _trigger_single_explosion() -> void:
+	if visual_only:
+		return
 	_has_exploded = true
 	AudioManager.play("explode", -9.0, 1.25, 0.08)
 

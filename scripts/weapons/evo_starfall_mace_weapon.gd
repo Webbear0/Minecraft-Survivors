@@ -5,7 +5,7 @@ const COOLDOWN: float = 2.00
 
 
 func _get_cooldown() -> float:
-	return COOLDOWN * GameState.cooldown_mult
+	return COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -13,7 +13,7 @@ func _try_fire() -> bool:
 	if candidates.is_empty():
 		return false
 
-	var spd_bonus: float = 1.0 + clampf((GameState.speed_mult - 1.0) * 0.90, 0.0, 0.35)
+	var spd_bonus: float = 1.0 + clampf((get_owner_speed_mult() - 1.0) * 0.90, 0.0, 0.35)
 	var dmg: int = calc_damage(95.0 * spd_bonus)
 	var rad: float = calc_area(70.0)
 	if get_projectiles_container() == null:
@@ -47,3 +47,8 @@ func _spawn_starfall(pos: Vector2, dmg: int, rad: float) -> void:
 	var slam := MaceSlamVfx.new()
 	slam.setup(pos, dmg, rad, 0.60, 275.0, true)
 	container.add_child(slam)
+	NetworkManager.send_weapon_visual("mace", {
+		"owner_peer_id": owner_peer_id,
+		"target_x": pos.x, "target_y": pos.y,
+		"radius": rad, "center_ratio": 0.60, "starfall": true,
+	})

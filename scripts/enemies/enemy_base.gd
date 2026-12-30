@@ -27,6 +27,8 @@ signal died(enemy: EnemyBase, death_pos: Vector2, cause: String)
 
 var elite_kind: String = ""
 var elite_diamond_reward: int = -1  # -1 表示随当前模式取标准2钻/快速1钻
+var net_id: int = 0
+var net_kind_id: int = 0
 var _sun_burn_timer: float = 0.0
 var _burn_timer: float = 0.0
 var _burn_tick_timer: float = 0.0
@@ -51,7 +53,7 @@ var _immune_notice_timer: float = 0.0
 func _ready() -> void:
 	add_to_group("enemy")
 	hp = max_hp
-	_player = get_tree().get_first_node_in_group("player") as Node2D
+	_player = GameState.get_nearest_alive_player(global_position)
 	_wander_bias = randf_range(-0.22, 0.22)
 
 
@@ -123,12 +125,11 @@ func _refresh_dynamic_hp_bar() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if is_dead or GameState.is_game_over:
+	if is_dead or GameState.is_game_over or GameState.boss_victory_pending:
 		return
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player") as Node2D
-		if _player == null:
-			return
+	_player = GameState.get_nearest_alive_player(global_position)
+	if _player == null:
+		return
 
 	if _flash_timer > 0.0:
 		_flash_timer -= delta

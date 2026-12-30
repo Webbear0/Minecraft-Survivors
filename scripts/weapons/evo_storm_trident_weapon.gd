@@ -5,7 +5,7 @@ const COOLDOWN: float = 0.62
 
 
 func _get_cooldown() -> float:
-	return COOLDOWN * GameState.cooldown_mult
+	return COOLDOWN * get_owner_cooldown_mult()
 
 
 func _try_fire() -> bool:
@@ -15,7 +15,7 @@ func _try_fire() -> bool:
 
 	var dmg: int = calc_damage(52.0)
 	var storm_dmg: int = calc_damage(38.0)
-	var rng: float = 310.0 * clampf(GameState.area_mult, 1.0, 1.25)
+	var rng: float = 310.0 * clampf(float(get_owner_data().area_mult), 1.0, 1.25)
 	var base_dir: Vector2 = (target.global_position - global_position).normalized()
 	if base_dir.length_squared() < 0.01:
 		base_dir = Vector2.RIGHT
@@ -35,6 +35,12 @@ func _try_fire() -> bool:
 		proj.global_position = global_position + dir * 10.0
 		proj.setup(owner_node, dir, 430.0, rng, dmg, 92.0, 0.55, storm_dmg)
 		container.add_child(proj)
+		NetworkManager.send_weapon_visual("trident", {
+			"owner_peer_id": owner_peer_id,
+			"x": proj.global_position.x, "y": proj.global_position.y,
+			"dir_x": dir.x, "dir_y": dir.y,
+			"speed": 430.0, "range": rng, "storm_chance": 0.55,
+		}, "trident_throw" if i == 0 else "", -8.0, 1.18, 0.08)
 
 	AudioManager.play("trident_throw", -8.0, 1.18, 0.08)
 	return true

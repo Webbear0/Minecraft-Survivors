@@ -44,6 +44,8 @@ const ENDER_ICON_TEX: Texture2D = preload("res://assets/textures/items/ender_pea
 @onready var boss_name_label: Label = $Root/BossBarBox/BossNameLabel
 @onready var boss_bar_fill: ColorRect = $Root/BossBarBox/BossBarBg/BossBarFill
 @onready var compass_layer: Control = $Root/CompassLayer
+@onready var spectator_label: Label = $Root/SpectatorLabel
+@onready var network_notice_label: Label = $Root/NetworkNoticeLabel
 
 var _compass_markers: Array[Control] = []
 var _heart_slots: Array[Control] = []
@@ -58,6 +60,8 @@ var _low_hp_jitter_timer: float = 0.0
 func _ready() -> void:
 	McUiHelper.style_button(pause_btn)
 	pause_btn.pressed.connect(func() -> void: pause_button_pressed.emit())
+	spectator_label.visible = false
+	network_notice_label.visible = false
 
 	GameState.hp_changed.connect(_on_hp_changed)
 	GameState.xp_changed.connect(_on_xp_changed)
@@ -141,6 +145,8 @@ func _refresh_mc_clock() -> void:
 
 
 func _on_poison_changed(remaining: float) -> void:
+	if GameState.get_active_peer_scope() != NetworkManager.local_peer_id:
+		return
 	var active: bool = remaining > 0.0
 	poison_box.visible = active
 	if active:
@@ -150,6 +156,8 @@ func _on_poison_changed(remaining: float) -> void:
 
 
 func _on_hp_changed(current_hp: int, max_hp: int) -> void:
+	if GameState.get_active_peer_scope() != NetworkManager.local_peer_id:
+		return
 	var absorb: int = GameState.absorption_hp
 	if absorb > 0:
 		hp_text.text = "生命 %d/%d (+%d 黄心)" % [current_hp, max_hp, absorb]
@@ -278,7 +286,7 @@ func _on_boss_hp_changed(current_hp: int, max_hp: int) -> void:
 
 
 func _update_compass_markers() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player: Node2D = GameState.get_local_player_node()
 	if player == null or not is_instance_valid(player):
 		for m in _compass_markers:
 			m.visible = false
@@ -294,10 +302,18 @@ func _update_compass_markers() -> void:
 
 	# 收集所有需要指示的高优先级目标（宝箱、关底 Boss、精英怪）
 	var targets: Array[Dictionary] = []
-	for chest in get_tree().get_nodes_in_group("treasure_chest"):
-		if is_instance_valid(chest):
+	var chest_nodes: Array = []
+	chest_nodes.append_array(get_tree().get_nodes_in_group("treasure_chest"))
+	for mirror_value: Node in get_tree().get_nodes_in_group("pickup_visual_mirror"):
+		if is_instance_valid(mirror_value) and not mirror_value.is_queued_for_deletion() and str(mirror_value.get("pickup_kind")) == "treasure_chest":
+			chest_nodes.append(mirror_value)
+	for chest: Node in chest_nodes:
+		if is_instance_valid(chest) and (chest as Node2D) != null:
 			targets.append({"pos": (chest as Node2D).global_position, "kind": "chest"})
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var enemy_nodes: Array = []
+	enemy_nodes.append_array(get_tree().get_nodes_in_group("enemy"))
+	enemy_nodes.append_array(get_tree().get_nodes_in_group("enemy_visual_mirror"))
+	for enemy: Node in enemy_nodes:
 		if not is_instance_valid(enemy) or enemy.get("is_dead") == true:
 			continue
 		if enemy.get("is_boss") == true:
@@ -422,6 +438,8 @@ func _on_freeze_changed(remaining: float) -> void:
 
 
 func _refresh_slots() -> void:
+	if GameState.get_active_peer_scope() != NetworkManager.local_peer_id:
+		return
 	_enchant_glow_nodes.clear()
 	for c in slots_grid.get_children():
 		slots_grid.remove_child(c)
@@ -458,6 +476,16 @@ func _add_empty_slot() -> void:
 	frame.stretch_mode = TextureRect.STRETCH_SCALE
 	frame.modulate = Color(1.0, 1.0, 1.0, 0.35)
 	slots_grid.add_child(frame)
+
+
+func show_spectator_label(peer_id: int) -> void:
+	spectator_label.text = "正在观战队友 P%d" % peer_id
+	spectator_label.visible = true
+
+
+func show_network_notice(message: String) -> void:
+	network_notice_label.text = message
+	network_notice_label.visible = true
 
 
 func _add_gear_slot(item_id: String, icon_path: String, lv: int, lv_color: Color) -> void:

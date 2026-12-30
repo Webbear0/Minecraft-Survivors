@@ -3,12 +3,21 @@ extends Area2D
 
 var _collected: bool = false
 var _phase: float = 0.0
+var net_id: int = 0
 
 @onready var sprite: Sprite2D = $Sprite2D
 
 
 func _ready() -> void:
 	add_to_group("treasure_chest")
+	if NetworkManager.is_online and NetworkManager.is_host:
+		call_deferred("_register_network_pickup")
+
+
+func _register_network_pickup() -> void:
+	if net_id > 0 or not NetworkManager.is_online or not NetworkManager.is_host:
+		return
+	NetworkManager.register_host_pickup(self, "treasure_chest", 0)
 
 
 func _process(delta: float) -> void:
@@ -23,11 +32,21 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, 12.5, 0.0, TAU, 20, Color(1.0, 0.92, 0.4, 0.7 * pulse), 1.5)
 
 
-func collect() -> void:
+func collect(_collector_peer_id: int = 1) -> void:
 	if _collected:
+		return
+	if NetworkManager.is_online and not NetworkManager.is_host:
 		return
 	_collected = true
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
-	GameState.open_treasure_chest()
+	if NetworkManager.is_online and NetworkManager.is_host:
+		if net_id > 0:
+			NetworkManager.notify_pickup_removed(net_id, "treasure_chest")
+		if NetworkManager.match_in_progress and NetworkManager.has_remote_client():
+			NetworkManager.start_chest_round()
+		else:
+			GameState.open_treasure_chest()
+	else:
+		GameState.open_treasure_chest()
 	queue_free()
