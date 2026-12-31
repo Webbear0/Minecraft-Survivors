@@ -4,6 +4,7 @@ extends Area2D
 var direction: Vector2 = Vector2.RIGHT
 var speed: float = 135.0
 var damage: int = 2
+var visual_only: bool = false
 var _life: float = 2.5
 
 
@@ -14,8 +15,14 @@ func setup(dir: Vector2, dmg: int) -> void:
 
 
 func _ready() -> void:
-	add_to_group("enemy_attack")
-	body_entered.connect(_on_body_entered)
+	if visual_only:
+		collision_layer = 0
+		collision_mask = 0
+		monitoring = false
+		monitorable = false
+	else:
+		add_to_group("enemy_attack")
+		body_entered.connect(_on_body_entered)
 	modulate = Color(1.0, 0.65, 0.65, 1.0)  # 微红标识敌方箭矢，便于玩家走位躲避
 
 

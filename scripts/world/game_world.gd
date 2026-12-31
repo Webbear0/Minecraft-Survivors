@@ -328,7 +328,10 @@ func _spawn_initial_props(map_seed: int = 0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed if map_seed != 0 else randi()
 	for i in range(MAX_PROPS):
-		_spawn_one_prop(i % 2 == 0, rng, i + 1)
+		# 初始补给由两端用同一地图种子确定性生成：分配一致的网络编号即可同步破坏，
+		# 无需再广播生成事件（避免场景切换期间 RPC 早于容器就绪）。动态补给从 1000 起编号。
+		var net_id: int = i + 1 if NetworkManager.is_online else 0
+		_spawn_one_prop(i % 2 == 0, rng, net_id)
 
 
 func _replenish_props() -> void:

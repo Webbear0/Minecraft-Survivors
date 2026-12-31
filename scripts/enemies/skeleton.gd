@@ -47,4 +47,6 @@ func _shoot_arrow(dir: Vector2) -> void:
 	arrow.global_position = global_position + dir * 8.0
 	arrow.setup(dir, arrow_damage)
 	container.add_child(arrow)
+	if NetworkManager.is_online and NetworkManager.is_host:
+		NetworkManager.notify_enemy_arrow(arrow.global_position, dir, float(arrow.get("speed")))
 	AudioManager.play("bow", -14.0, 0.9, 0.06)

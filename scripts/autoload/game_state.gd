@@ -1714,6 +1714,11 @@ func begin_boss_victory_transition() -> void:
 func take_damage(amount: int) -> void:
 	if is_game_over or boss_victory_pending:
 		return
+	if is_inside_tree():
+		var damage_network: Node = get_node_or_null("/root/NetworkManager")
+		# 联机客机不自行扣血、复活或判定死亡：Host 对 P2 代理完成权威结算，再经 RPC 下发生命/阵亡状态。
+		if damage_network != null and bool(damage_network.get("is_online")) and not bool(damage_network.get("is_host")) and bool(damage_network.get("match_in_progress")):
+			return
 	var rem: int = amount
 	if absorption_hp > 0:
 		var absorbed: int = mini(absorption_hp, rem)
@@ -1869,20 +1874,22 @@ func finish_game(victory: bool) -> void:
 	last_run_unlocks.clear()
 	if victory:
 		_process_victory_unlocks()
-	if victory and not _boss_diamonds_granted:
+	var is_network_client: bool = false
+	if is_inside_tree():
+		var finish_network: Node = get_node_or_null("/root/NetworkManager")
+		if finish_network != null and bool(finish_network.get("is_online")) and not bool(finish_network.get("is_host")):
+			is_network_client = true
+	# 联机由 Host 统一结算；客机不入账精英/首领阶段奖励，终局时按 Host 同步的全队本局总钻石一次性入账。
+	# 这样无论胜负，客机的实际余额都与结算面板中的“本局获得钻石”一致，也不会与胜利奖励重复发放。
+	if is_network_client:
 		_boss_diamonds_granted = true
-		var reward: int = get_victory_diamond_reward()
-		var is_network_client: bool = false
-		if is_inside_tree():
-			var finish_network: Node = get_node_or_null("/root/NetworkManager")
-			if finish_network != null and bool(finish_network.get("is_online")) and not bool(finish_network.get("is_host")):
-				is_network_client = true
-		if is_network_client:
-			var host_run_diamonds: int = run_diamonds
-			add_diamonds(reward)
-			run_diamonds = host_run_diamonds
-		else:
-			add_diamonds(reward)
+		var team_reward: int = maxi(0, run_diamonds)
+		run_diamonds = 0
+		if team_reward > 0:
+			add_diamonds(team_reward)
+	elif victory and not _boss_diamonds_granted:
+		_boss_diamonds_granted = true
+		add_diamonds(get_victory_diamond_reward())
 	game_finished.emit(victory)
 	if is_inside_tree():
 		var network_manager: Node = get_node_or_null("/root/NetworkManager")

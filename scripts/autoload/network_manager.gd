@@ -60,6 +60,7 @@ const BOOMERANG_AXE_SCENE: PackedScene = preload("res://scenes/projectiles/boome
 const FIREBALL_SCENE: PackedScene = preload("res://scenes/projectiles/fireball.tscn")
 const POISON_PUDDLE_SCENE: PackedScene = preload("res://scenes/projectiles/poison_puddle.tscn")
 const WITCH_POTION_SCENE: PackedScene = preload("res://scenes/projectiles/witch_potion.tscn")
+const ENEMY_ARROW_SCENE: PackedScene = preload("res://scenes/projectiles/enemy_arrow.tscn")
 const WITHER_SKULL_SCENE: PackedScene = preload("res://scenes/projectiles/wither_skull.tscn")
 const EXPLOSION_WAVE_SCRIPT: Script = preload("res://scripts/effects/explosion_wave.gd")
 const WARNING_BLAST_SCRIPT: Script = preload("res://scripts/effects/warning_blast.gd")
@@ -395,8 +396,12 @@ func _on_connected_to_server() -> void:
 	remote_peer_id = 1
 	_remote_network_peer_id = 1
 	var local_character: String = _get_local_preferred_character()
-	GameState.get_player_data(local_peer_id).selected_character = local_character
-	_rpc_client_register.rpc_id(1, local_character)
+	var local_profile: Dictionary = _build_guest_profile_snapshot()
+	var guest_data = GameState.get_player_data(local_peer_id)
+	guest_data.selected_character = local_character
+	guest_data.meta_upgrades = (local_profile["meta_upgrades"] as Dictionary).duplicate(true)
+	guest_data.equipped_ranged = str(local_profile["equipped_ranged"])
+	_rpc_client_register.rpc_id(1, local_character, local_profile)
 	connection_state_changed.emit()
 	status_changed.emit("已连接房主，正在同步房间")
 
@@ -435,6 +440,28 @@ func _get_local_preferred_character() -> String:
 	if is_host:
 		return candidate if GameState.is_character_unlocked(candidate) else "steve"
 	return candidate
+
+
+func _build_guest_profile_snapshot() -> Dictionary:
+	# 客机的单机档案在建立联机前位于 peer_id=1；开局前复制到 P2，避免客机局内与 Host 模拟都丢失铁匠铺升级。
+	var profile = GameState.get_player_data(GameState.DEFAULT_PEER_ID)
+	return {
+		"meta_upgrades": (profile.meta_upgrades as Dictionary).duplicate(true),
+		"equipped_ranged": str(profile.equipped_ranged),
+	}
+
+
+func _sanitize_guest_profile(profile: Dictionary) -> Dictionary:
+	var raw_meta_value: Variant = profile.get("meta_upgrades", {})
+	var raw_meta: Dictionary = raw_meta_value as Dictionary if raw_meta_value is Dictionary else {}
+	var clean_meta: Dictionary = {}
+	for key_value: Variant in GameState.get_player_data(2).meta_upgrades.keys():
+		var key: String = str(key_value)
+		var raw_flag: Variant = raw_meta.get(key, false)
+		clean_meta[key] = raw_flag if raw_flag is bool else false
+	var raw_ranged: Variant = profile.get("equipped_ranged", "bow")
+	var clean_ranged: String = "crossbow" if bool(clean_meta.get("unlock_crossbow", false)) and raw_ranged is String and raw_ranged == "crossbow" else "bow"
+	return {"meta_upgrades": clean_meta, "equipped_ranged": clean_ranged}
 
 
 func set_match_mode(mode: String) -> bool:
@@ -585,7 +612,7 @@ func _rpc_sync_lobby_state(payload: Dictionary) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _rpc_client_register(character_id: String) -> void:
+func _rpc_client_register(character_id: String, profile: Dictionary) -> void:
 	if not is_host:
 		return
 	var sender: int = multiplayer.get_remote_sender_id()
@@ -594,6 +621,10 @@ func _rpc_client_register(character_id: String) -> void:
 	if not lobby_players.has(2):
 		lobby_players[2] = _make_lobby_entry(2, "steve", false, false)
 	var valid_character: String = character_id if CHARACTER_IDS.has(character_id) else "steve"
+	var clean_profile: Dictionary = _sanitize_guest_profile(profile)
+	var guest_data = GameState.get_player_data(2)
+	guest_data.meta_upgrades = (clean_profile["meta_upgrades"] as Dictionary).duplicate(true)
+	guest_data.equipped_ranged = str(clean_profile["equipped_ranged"])
 	lobby_players[2]["character_id"] = valid_character
 	lobby_players[2]["ready"] = false
 	_broadcast_lobby_state()
@@ -1036,6 +1067,29 @@ func _rpc_enemy_freeze(duration: float) -> void:
 	AudioManager.play("freeze", -4.0, 1.0, 0.04)
 
 
+func notify_enemy_arrow(from_pos: Vector2, dir: Vector2, speed_value: float = 135.0) -> void:
+	if not _has_remote_client():
+		return
+	_rpc_enemy_arrow.rpc_id(_remote_network_peer_id, from_pos, dir, speed_value)
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _rpc_enemy_arrow(from_pos: Vector2, dir: Vector2, speed_value: float) -> void:
+	if is_host or not is_online:
+		return
+	var container: Node = get_tree().get_first_node_in_group("projectiles_container")
+	if container == null:
+		return
+	var arrow: Area2D = ENEMY_ARROW_SCENE.instantiate() as Area2D
+	if arrow == null:
+		return
+	arrow.set("visual_only", true)
+	arrow.setup(dir, 0)
+	arrow.set("speed", speed_value)
+	arrow.global_position = from_pos
+	container.add_child(arrow)
+
+
 func allocate_prop_net_id() -> int:
 	var net_id: int = _next_prop_net_id
 	_next_prop_net_id += 1
@@ -1070,7 +1124,7 @@ func _rpc_prop_spawn(net_id: int, kind: String, x: float, y: float) -> void:
 func notify_prop_broken(net_id: int) -> void:
 	if net_id <= 0 or not _has_remote_client():
 		return
-		_rpc_prop_broken.rpc_id(_remote_network_peer_id, net_id)
+	_rpc_prop_broken.rpc_id(_remote_network_peer_id, net_id)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1845,11 +1899,11 @@ func _rpc_player_vitals(peer_id: int, hp_value: int, max_hp_value: int, absorpti
 	data.max_hp = max_hp_value
 	data.absorption_hp = absorption_value
 	data.is_alive = alive_value
-	if peer_id == local_peer_id:
-		var previous_scope: int = GameState.get_active_peer_scope()
-		GameState.set_active_peer_scope(peer_id)
-		GameState.hp_changed.emit(hp_value, max_hp_value)
-		GameState.set_active_peer_scope(previous_scope)
+	var previous_scope: int = GameState.get_active_peer_scope()
+	GameState.set_active_peer_scope(peer_id)
+	# 本地 HUD 只响应 local_peer_id 的生命信号；远端玩家的迷你血条则按 owner_peer_id 响应。
+	GameState.hp_changed.emit(hp_value, max_hp_value)
+	GameState.set_active_peer_scope(previous_scope)
 
 
 func _mark_peer_dead_in_upgrade(peer_id: int) -> void:

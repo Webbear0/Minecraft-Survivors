@@ -45,7 +45,7 @@ func _ready() -> void:
 
 	var col := CollisionShape2D.new()
 	var shp := CircleShape2D.new()
-	shp.radius = 12.0 * clampf(GameState.area_mult, 1.0, 1.35)
+	shp.radius = 12.0 * clampf(_get_owner_area_mult(), 1.0, 1.35)
 	col.shape = shp
 	add_child(col)
 
@@ -60,6 +60,12 @@ func _ready() -> void:
 
 	if not visual_only:
 		body_entered.connect(_on_body_entered)
+
+
+func _get_owner_area_mult() -> float:
+	if is_instance_valid(owner_node) and owner_node.get("owner_peer_id") != null:
+		return float(GameState.get_player_data(int(owner_node.get("owner_peer_id"))).area_mult)
+	return float(GameState.area_mult)
 
 
 func _physics_process(delta: float) -> void:
@@ -121,7 +127,7 @@ func _try_spawn_lightning(target: Node2D) -> void:
 		return
 	target.set_meta("storm_cd", now_t + 0.35)
 	var strike_pos: Vector2 = target.global_position
-	var zap_r: float = 42.0 * GameState.area_mult
+	var zap_r: float = 42.0 * _get_owner_area_mult()
 	WeaponBase.deal_radial_damage(get_tree(), strike_pos, zap_r, lightning_damage, 48.0, Color(0.65, 0.95, 1.0), "lightning")
 	AudioManager.play("trident_thunder", -9.0, 1.2, 0.12)
 	var container := get_tree().get_first_node_in_group("projectiles_container")
