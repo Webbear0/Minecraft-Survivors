@@ -220,6 +220,7 @@ func _finish_network_action(action: String) -> void:
 	_action_submitted = true
 	claim_btn.disabled = true
 	decline_all_btn.disabled = true
+	timer_label.text = "已提交，等待队友结算..."
 	if action == "claim" and NetworkManager.is_online and not NetworkManager.is_host:
 		var previous_scope: int = GameState.get_active_peer_scope()
 		GameState.set_active_peer_scope(_local_peer)
@@ -227,14 +228,9 @@ func _finish_network_action(action: String) -> void:
 			if reward is Dictionary:
 				GameState.apply_upgrade(reward as Dictionary, false)
 		GameState.set_active_peer_scope(previous_scope)
-	NetworkManager.submit_chest_action(_network_session_id, action)
 	_kill_card_tweens()
-	_network_mode = false
-	_suspended_for_upgrade = false
-	timer_label.visible = false
-	claim_btn.disabled = false
-	decline_all_btn.disabled = false
-	visible = false
+	NetworkManager.submit_chest_action(_network_session_id, action)
+	# 本地提交后保持面板与暂停，直到 Host 确认整轮结束；避免一方先选完后世界提前恢复。
 
 
 func suspend_for_upgrade() -> void:
@@ -265,6 +261,21 @@ func dismiss_network_session(session_id: int) -> void:
 	claim_btn.disabled = false
 	decline_all_btn.disabled = false
 	visible = false
+
+
+func finish_remote_session(session_id: int, automatic_rewards: Array) -> void:
+	if not _network_mode or _network_session_id != session_id:
+		return
+	# 只有客机尚未在本地提交时，Host 超时代选才需要在此补发；正常提交已由客机本地应用。
+	if not _action_submitted and not automatic_rewards.is_empty():
+		var previous_scope: int = GameState.get_active_peer_scope()
+		GameState.set_active_peer_scope(_local_peer)
+		for reward: Variant in automatic_rewards:
+			if reward is Dictionary:
+				GameState.apply_upgrade(reward as Dictionary, false)
+		GameState.set_active_peer_scope(previous_scope)
+	_input_guard = 0.0
+	dismiss_network_session(session_id)
 
 
 func dismiss_current_network_session() -> void:

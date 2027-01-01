@@ -113,6 +113,7 @@ var _upgrade_time_left: float = 0.0
 var _upgrade_status_accum: float = 0.0
 var _upgrade_finalizing: bool = false
 var _chest_sessions: Dictionary = {}
+var _active_chest_session_id: int = 0
 var _next_chest_session: int = 1
 var _local_spectating: bool = false
 var _death_processed: Dictionary = {}
@@ -211,6 +212,8 @@ func create_host(port: int = DEFAULT_PORT, max_clients: int = 1) -> bool:
 	remote_peer_id = 0
 	_remote_network_peer_id = 0
 	map_seed = 0
+	if match_mode == "fast" and not GameState.is_mode_unlocked("fast"):
+		match_mode = "normal"
 	_host_port = port
 	_advertisement_id = "%d-%d" % [Time.get_ticks_usec(), randi()]
 	last_error = ""
@@ -287,6 +290,7 @@ func _reset_session_state(reason: String) -> void:
 	_upgrade_time_left = 0.0
 	_upgrade_finalizing = false
 	_chest_sessions.clear()
+	_active_chest_session_id = 0
 	_local_spectating = false
 	_death_processed.clear()
 	_poison_sync_time.clear()
@@ -468,6 +472,9 @@ func set_match_mode(mode: String) -> bool:
 	var normalized: String = "fast" if mode == "fast" else "normal"
 	if is_online and not is_host:
 		return false
+	if normalized == "fast" and not GameState.is_mode_unlocked("fast"):
+		status_changed.emit("快速模式需先通关标准模式解锁")
+		return false
 	match_mode = normalized
 	if is_host:
 		_broadcast_lobby_state()
@@ -556,6 +563,7 @@ func _begin_match_local(seed_value: int, mode_value: String, configs: Array) -> 
 	_upgrade_skipped.clear()
 	_upgrade_finalizing = false
 	_chest_sessions.clear()
+	_active_chest_session_id = 0
 	_next_chest_session = 1
 	_local_spectating = false
 	_death_processed.clear()
@@ -1372,10 +1380,31 @@ func _get_scene_panel(panel_name: String) -> Node:
 	return scene.get_node_or_null(panel_name)
 
 
-func _prepare_network_upgrade_ui() -> void:
+func is_reward_modal_active() -> bool:
+	if not is_online or not match_in_progress:
+		return false
+	return is_upgrade_round_active or not _chest_sessions.is_empty() or _active_chest_session_id > 0
+
+
+func _close_pause_panel_for_network_reward() -> void:
 	var pause_panel: Node = _get_scene_panel("PausePanel")
 	if pause_panel != null and bool(pause_panel.get("visible")) and pause_panel.has_method("_close_pause"):
 		pause_panel.call("_close_pause")
+
+
+func _settle_network_reward_pause() -> void:
+	if not is_online or not match_in_progress:
+		return
+	if is_reward_modal_active():
+		get_tree().paused = true
+		return
+	if not GameState.is_modal_open():
+		get_tree().paused = false
+	GameState.on_network_reward_modal_closed()
+
+
+func _prepare_network_upgrade_ui() -> void:
+	_close_pause_panel_for_network_reward()
 	var chest_panel: Node = _get_scene_panel("ChestPanel")
 	if chest_panel != null and chest_panel.has_method("suspend_for_upgrade"):
 		chest_panel.call("suspend_for_upgrade")
@@ -1670,10 +1699,10 @@ func _host_finalize_upgrade(_timed_out: bool) -> void:
 		panel.call("hide_network_round")
 	is_upgrade_round_active = false
 	_upgrade_time_left = 0.0
-	get_tree().paused = false
 	_upgrade_finalizing = false
 	GameState.set_active_peer_scope(GameState.DEFAULT_PEER_ID)
 	_resume_network_chest_panel()
+	_settle_network_reward_pause()
 	if not GameState.is_game_over and GameState.xp >= GameState.xp_to_next:
 		call_deferred("_start_next_upgrade_after_finalize")
 
@@ -1706,8 +1735,8 @@ func _rpc_upgrade_finish(result: Dictionary) -> void:
 	var panel: Node = _get_scene_panel("UpgradePanel")
 	if panel != null and panel.has_method("hide_network_round"):
 		panel.call("hide_network_round")
-	get_tree().paused = false
 	_resume_network_chest_panel()
+	_settle_network_reward_pause()
 
 
 # ---------------------------------------------------------------------------
@@ -1716,6 +1745,8 @@ func _rpc_upgrade_finish(result: Dictionary) -> void:
 
 func start_chest_round() -> void:
 	if not is_host or not is_online or not match_in_progress or not _has_remote_client():
+		return
+	if is_upgrade_round_active or not _chest_sessions.is_empty() or _active_chest_session_id > 0:
 		return
 	var rewards_by_peer: Dictionary = {}
 	var claimed_by_peer: Dictionary = {}
@@ -1735,22 +1766,29 @@ func start_chest_round() -> void:
 	var session_id: int = _next_chest_session
 	_next_chest_session += 1
 	_chest_sessions[session_id] = {"rewards": rewards_by_peer, "claimed": claimed_by_peer, "time_left": CHEST_DURATION + 1.0}
+	_active_chest_session_id = session_id
+	_close_pause_panel_for_network_reward()
 	var host_panel: Node = _get_scene_panel("ChestPanel")
 	if not claimed_by_peer.has(1) and host_panel != null and host_panel.has_method("show_network_chest"):
 		host_panel.call("show_network_chest", session_id, rewards_by_peer[1], CHEST_DURATION, 1)
 	if _has_remote_client() and not claimed_by_peer.has(2):
 		_rpc_show_chest.rpc_id(_remote_network_peer_id, session_id, rewards_by_peer[2], CHEST_DURATION)
+	# 与联机升级一致：双方冻结世界，直到 Host 收齐（或超时补齐）双方选择。
+	get_tree().paused = true
 
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_show_chest(session_id: int, rewards: Array, duration: float) -> void:
-	if is_host or not is_online:
+	if is_host or not is_online or is_upgrade_round_active:
 		return
 	if not GameState.get_player_data(local_peer_id).is_alive:
 		return
+	_active_chest_session_id = session_id
+	_close_pause_panel_for_network_reward()
 	var panel: Node = _get_scene_panel("ChestPanel")
 	if panel != null and panel.has_method("show_network_chest"):
 		panel.call("show_network_chest", session_id, rewards, duration, local_peer_id)
+	get_tree().paused = true
 
 
 func submit_chest_action(session_id: int, action: String) -> void:
@@ -1774,7 +1812,7 @@ func _rpc_chest_action(session_id: int, action: String) -> void:
 func _host_apply_chest_action(session_id: int, peer_id: int, action: String) -> void:
 	if not is_host or not _chest_sessions.has(session_id):
 		return
-	if action != "claim" and action != "decline":
+	if action != "claim" and action != "decline" and action != "auto_claim":
 		return
 	if not GameState.is_player_alive(peer_id):
 		return
@@ -1782,7 +1820,7 @@ func _host_apply_chest_action(session_id: int, peer_id: int, action: String) -> 
 	if (session["claimed"] as Dictionary).has(peer_id):
 		return
 	(session["claimed"] as Dictionary)[peer_id] = action
-	if action == "claim":
+	if action == "claim" or action == "auto_claim":
 		var rewards: Array = ((session["rewards"] as Dictionary).get(peer_id, []) as Array)
 		var previous_scope: int = GameState.get_active_peer_scope()
 		GameState.set_active_peer_scope(peer_id)
@@ -1795,7 +1833,26 @@ func _host_apply_chest_action(session_id: int, peer_id: int, action: String) -> 
 		GameState.set_active_peer_scope(previous_scope)
 	var claimed: Dictionary = session["claimed"] as Dictionary
 	if claimed.has(1) and claimed.has(2):
-		_chest_sessions.erase(session_id)
+		_finish_chest_session(session_id)
+
+
+func _finish_chest_session(session_id: int) -> void:
+	if not is_host or not _chest_sessions.has(session_id):
+		return
+	var session: Dictionary = _chest_sessions[session_id] as Dictionary
+	var claimed: Dictionary = session["claimed"] as Dictionary
+	var automatic_rewards: Array = []
+	if str(claimed.get(2, "")) == "auto_claim":
+		automatic_rewards = ((session["rewards"] as Dictionary).get(2, []) as Array).duplicate(true)
+	_chest_sessions.erase(session_id)
+	if _active_chest_session_id == session_id:
+		_active_chest_session_id = 0
+	var chest_panel: Node = _get_scene_panel("ChestPanel")
+	if chest_panel != null and chest_panel.has_method("dismiss_network_session"):
+		chest_panel.call("dismiss_network_session", session_id)
+	if _has_remote_client():
+		_rpc_finish_chest_session.rpc_id(_remote_network_peer_id, session_id, automatic_rewards)
+	_settle_network_reward_pause()
 
 
 func _tick_chest_sessions(delta: float) -> void:
@@ -1815,23 +1872,26 @@ func _tick_chest_sessions(delta: float) -> void:
 			if not _chest_sessions.has(session_id):
 				break
 			if not claimed.has(peer_id):
-				_host_apply_chest_action(session_id, peer_id, "claim")
+				_host_apply_chest_action(session_id, peer_id, "auto_claim")
 		if _chest_sessions.has(session_id):
-			_chest_sessions.erase(session_id)
-		var chest_panel: Node = _get_scene_panel("ChestPanel")
-		if chest_panel != null and chest_panel.has_method("dismiss_network_session"):
-			chest_panel.call("dismiss_network_session", session_id)
-		if _has_remote_client():
-			_rpc_dismiss_chest_session.rpc_id(_remote_network_peer_id, session_id)
+			_finish_chest_session(session_id)
+
+
+func _close_local_chest_session(session_id: int, automatic_rewards: Array = []) -> void:
+	if _active_chest_session_id != session_id:
+		return
+	_active_chest_session_id = 0
+	var chest_panel: Node = _get_scene_panel("ChestPanel")
+	if chest_panel != null and chest_panel.has_method("finish_remote_session"):
+		chest_panel.call("finish_remote_session", session_id, automatic_rewards)
+	_settle_network_reward_pause()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _rpc_dismiss_chest_session(session_id: int) -> void:
+func _rpc_finish_chest_session(session_id: int, automatic_rewards: Array) -> void:
 	if is_host or not is_online:
 		return
-	var chest_panel: Node = _get_scene_panel("ChestPanel")
-	if chest_panel != null and chest_panel.has_method("dismiss_network_session"):
-		chest_panel.call("dismiss_network_session", session_id)
+	_close_local_chest_session(session_id, automatic_rewards)
 
 
 # ---------------------------------------------------------------------------
@@ -1867,7 +1927,7 @@ func _rpc_player_camera_shake(peer_id: int, intensity: float) -> void:
 func _on_game_state_inventory_changed() -> void:
 	if not is_host or not is_online or not match_in_progress or not _has_remote_client():
 		return
-	if GameState.get_active_peer_scope() != 2 or is_upgrade_round_active:
+	if GameState.get_active_peer_scope() != 2 or is_upgrade_round_active or _suppress_remote_apply_feedback:
 		return
 	var data2 = GameState.get_player_data(2)
 	_rpc_sync_player_passives.rpc_id(_remote_network_peer_id, (data2.passives as Dictionary).duplicate(), bool(data2.consumed_totem), (data2.consumed_evos as Dictionary).duplicate())
@@ -1924,6 +1984,7 @@ func _mark_peer_dead_in_upgrade(peer_id: int) -> void:
 func _mark_peer_dead_in_chest(peer_id: int) -> void:
 	if _chest_sessions.is_empty():
 		return
+	var completed_ids: Array[int] = []
 	for session_id_value: Variant in _chest_sessions.keys():
 		var session: Dictionary = _chest_sessions[session_id_value] as Dictionary
 		var claimed: Dictionary = session["claimed"] as Dictionary
@@ -1931,7 +1992,9 @@ func _mark_peer_dead_in_chest(peer_id: int) -> void:
 			continue
 		claimed[peer_id] = "dead"
 		if claimed.has(1) and claimed.has(2):
-			_chest_sessions.erase(session_id_value)
+			completed_ids.append(int(session_id_value))
+	for session_id: int in completed_ids:
+		_finish_chest_session(session_id)
 	if peer_id == 1:
 		var chest_panel: Node = _get_scene_panel("ChestPanel")
 		if chest_panel != null and chest_panel.has_method("dismiss_current_network_session"):
@@ -2355,12 +2418,16 @@ func _host_handle_client_left_match() -> void:
 			if bool(_upgrade_selected.get(1, false)):
 				_host_finalize_upgrade(true)
 	if not _chest_sessions.is_empty():
+		var completed_ids: Array[int] = []
 		for session_id_value: Variant in _chest_sessions.keys():
 			var session: Dictionary = _chest_sessions[session_id_value] as Dictionary
 			var claimed: Dictionary = session["claimed"] as Dictionary
-			claimed[2] = "disconnected"
+			if not claimed.has(2):
+				claimed[2] = "disconnected"
 			if claimed.has(1):
-				_chest_sessions.erase(session_id_value)
+				completed_ids.append(int(session_id_value))
+		for session_id: int in completed_ids:
+			_finish_chest_session(session_id)
 	var host_player: Node2D = GameState.get_player_node(1)
 	if host_player != null:
 		GameState.spawn_floating_text.emit(host_player.global_position + Vector2(0, -26), "队友已离线，可继续单人完成对局", Color(1.0, 0.84, 0.42))

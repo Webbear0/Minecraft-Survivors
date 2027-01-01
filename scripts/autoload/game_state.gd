@@ -43,6 +43,12 @@ const MENDING_XP_STEP: int = 100
 const HIGH_LEVEL_XP_THRESHOLD: int = 50
 const HIGH_LEVEL_XP_SCALE: float = 0.20
 const PASSIVE_STEP_BONUSES_10_30: Array[float] = [0.0, 0.10, 0.15, 0.20, 0.25, 0.30]
+const SWIFTNESS_SPEED_PER_LEVEL: float = 0.12
+const HASTE_COOLDOWN_MULT_PER_LEVEL: float = 0.93
+const MIGHT_DAMAGE_PER_LEVEL: float = 0.15
+const MAGNET_RADIUS_PER_LEVEL: float = 0.35
+const VITALITY_HP_PER_LEVEL: int = 2
+const VITALITY_HEAL_ON_UPGRADE: int = 4
 const MAP_HALF_TILES: int = 64  # 128x128 地图半边格数（坐标 [-64, 63]）
 const TILE_SIZE: int = 16
 const MAP_HALF_PX: float = float(MAP_HALF_TILES * TILE_SIZE)  # 1024.0 px
@@ -283,11 +289,11 @@ const WEAPON_DEFS: Dictionary = {
 		"max_level": 5,
 		"desc_unlock": "自动瞄准最近敌人发射远程弹幕（可在商店切换弓或弩）",
 		"desc_levels": [
-			"解锁远程武器：自动索敌远距离精准打击",
-			"升级火力：提升基础伤害与连发效果",
-			"强化输出：攻击间隔更短，压制扑面敌潮",
-			"火力全开：单轮威力与覆盖范围大幅提高",
-			"终极觉醒：远程输出最大化，弹幕撕碎尸群"
+			"解锁远程武器：自动索敌远距离打击（可在铁匠铺切换弓/弩）",
+			"强化输出：提升单箭伤害；弓增加箭矢，弩提高穿透",
+			"继续强化：弓齐射三箭，弩的穿透与单发伤害进一步提高",
+			"高阶输出：弓齐射四箭，弩的穿透与单发伤害大幅提高",
+			"满级觉醒：弓五箭扇形齐射，弩双发烟花爆炸箭"
 		]
 	},
 	"axe": {
@@ -1175,7 +1181,7 @@ func get_ranged_display_info(lv: int, peer_id: int = 0) -> Dictionary:
 	var clv: int = clampi(lv, 1, 5)
 	if is_crossbow_equipped(peer_id):
 		var descs: Array[String] = [
-			"解锁重弩：射出 2 穿透强力普通箭矢（升级加穿透与直伤，5 级觉醒爆炸）",
+			"解锁重弩：单发、穿透 2 的强力普通箭矢（升级加穿透与直伤，5 级觉醒爆炸）",
 			"穿透提升至 3，单箭直伤提高至 19",
 			"穿透提升至 4，单箭直伤提高至 25",
 			"穿透提升至 5，单箭直伤提高至 31",
@@ -1290,6 +1296,22 @@ func get_available_evolutions() -> Array:
 	return result
 
 
+func get_cumulative_passive_description(item_id: String, lv: int) -> String:
+	var clv: int = maxi(1, lv)
+	match item_id:
+		"swiftness":
+			return "移动速度累计 +%d%%（相对角色基础速度）" % roundi(float(clv) * SWIFTNESS_SPEED_PER_LEVEL * 100.0)
+		"vitality":
+			return "最大生命累计 +%d，并立即回复 %d 点生命" % [clv * VITALITY_HP_PER_LEVEL, VITALITY_HEAL_ON_UPGRADE]
+		"magnet":
+			return "拾取范围累计 +%d%%" % roundi(float(clv) * MAGNET_RADIUS_PER_LEVEL * 100.0)
+		"haste":
+			return "全武器攻击冷却累计缩短 %.1f%%（逐级乘算）" % ((1.0 - pow(HASTE_COOLDOWN_MULT_PER_LEVEL, float(clv))) * 100.0)
+		"might":
+			return "所有武器伤害累计 +%d%%" % roundi(float(clv) * MIGHT_DAMAGE_PER_LEVEL * 100.0)
+	return ""
+
+
 func get_item_display_info(category: String, item_id: String, lv: int, peer_id: int = 0) -> Dictionary:
 	peer_id = _resolve_peer(peer_id)
 	var clv: int = clampi(lv, 1, 5)
@@ -1323,6 +1345,9 @@ func get_item_display_info(category: String, item_id: String, lv: int, peer_id: 
 			"desc": "【%s】受到攻击或爆炸时减免 %d 点伤害（最低 1 点）" % [info["name"], int(info["reduction"])],
 		}
 	var pdef: Dictionary = PASSIVE_DEFS[item_id]
+	var cumulative_desc: String = get_cumulative_passive_description(item_id, clv)
+	if cumulative_desc != "":
+		return {"name": pdef["name"], "icon": pdef["icon"], "desc": cumulative_desc}
 	var desc_p: String = pdef["desc_levels"][clv - 1] if pdef.has("desc_levels") else pdef["desc"]
 	return {"name": pdef["name"], "icon": pdef["icon"], "desc": desc_p}
 
@@ -1619,6 +1644,29 @@ func is_modal_open() -> bool:
 	return _active_modal != ""
 
 
+func is_network_reward_modal_active() -> bool:
+	if not is_inside_tree():
+		return false
+	var network_manager: Node = get_node_or_null("/root/NetworkManager")
+	if network_manager == null or not network_manager.has_method("is_reward_modal_active"):
+		return false
+	return bool(network_manager.call("is_reward_modal_active"))
+
+
+func is_any_modal_open() -> bool:
+	return is_modal_open() or is_network_reward_modal_active()
+
+
+func on_network_reward_modal_closed() -> void:
+	if is_game_over or is_modal_open() or is_network_reward_modal_active() or not _modal_queue.is_empty():
+		return
+	if is_inside_tree():
+		get_tree().paused = false
+	if pending_victory_after_chest:
+		pending_victory_after_chest = false
+		finish_game(true)
+
+
 func enqueue_modal(modal_type: String, payload: Variant) -> void:
 	if is_game_over:
 		return
@@ -1644,8 +1692,9 @@ func notify_modal_closed(modal_type: String) -> void:
 	if not _modal_queue.is_empty() and not is_game_over:
 		call_deferred("_open_next_queued_modal")
 		return
-	get_tree().paused = false
-	if pending_victory_after_chest and _active_modal == "" and _modal_queue.is_empty():
+	var network_reward_active: bool = is_network_reward_modal_active()
+	get_tree().paused = network_reward_active
+	if pending_victory_after_chest and _active_modal == "" and _modal_queue.is_empty() and not network_reward_active:
 		pending_victory_after_chest = false
 		finish_game(true)
 		return
@@ -2396,14 +2445,14 @@ func apply_upgrade(option: Dictionary, check_overflow: bool = true) -> void:
 				passives.erase(old_pid)
 				enchants.erase(old_pid)
 				if old_pid == "vitality":
-					max_hp = maxi(2, max_hp - old_lv * 2)
+					max_hp = maxi(2, max_hp - old_lv * VITALITY_HP_PER_LEVEL)
 					hp = mini(hp, max_hp)
 					hp_changed.emit(hp, max_hp)
 			passives[oid] = max_lv
 			_recalc_passives()
 			if oid == "vitality":
-				max_hp += max_lv * 2
-				heal(max_lv * 2)
+				max_hp += max_lv * VITALITY_HP_PER_LEVEL
+				heal(max_lv * VITALITY_HP_PER_LEVEL)
 				hp_changed.emit(hp, max_hp)
 		else:
 			if not passives.has(oid) and passives.size() >= MAX_PASSIVE_SLOTS:
@@ -2411,8 +2460,8 @@ func apply_upgrade(option: Dictionary, check_overflow: bool = true) -> void:
 			passives[oid] = mini(max_lv, get_passive_level(oid) + 1)
 			_recalc_passives()
 			if oid == "vitality":
-				max_hp += 2
-				heal(4)
+				max_hp += VITALITY_HP_PER_LEVEL
+				heal(VITALITY_HEAL_ON_UPGRADE)
 				hp_changed.emit(hp, max_hp)
 
 	elif otype == "enchant":
@@ -2444,13 +2493,13 @@ func _recalc_passives(peer_id: int = 0) -> void:
 	var cdef: Dictionary = get_character_def(str(data.selected_character))
 	var base_spd: float = float(cdef.get("base_speed_mult", 1.0))
 	var base_mag: float = float(cdef.get("base_pickup_mult", 1.0))
-	data.speed_mult = base_spd * (1.0 + 0.12 * int(data.passives.get("swiftness", 0)))
-	data.cooldown_mult = maxf(0.45, pow(0.93, float(data.passives.get("haste", 0))))
-	data.damage_mult = 1.0 + 0.15 * int(data.passives.get("might", 0))
+	data.speed_mult = base_spd * (1.0 + SWIFTNESS_SPEED_PER_LEVEL * int(data.passives.get("swiftness", 0)))
+	data.cooldown_mult = maxf(0.45, pow(HASTE_COOLDOWN_MULT_PER_LEVEL, float(data.passives.get("haste", 0))))
+	data.damage_mult = 1.0 + MIGHT_DAMAGE_PER_LEVEL * int(data.passives.get("might", 0))
 	var area_lv: int = clampi(int(data.passives.get("area_boost", 0)), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
 	var wis_lv: int = clampi(int(data.passives.get("wisdom", 0)), 0, PASSIVE_STEP_BONUSES_10_30.size() - 1)
 	data.area_mult = 1.0 + PASSIVE_STEP_BONUSES_10_30[area_lv]
-	data.pickup_radius_mult = base_mag * (1.0 + 0.35 * int(data.passives.get("magnet", 0)))
+	data.pickup_radius_mult = base_mag * (1.0 + MAGNET_RADIUS_PER_LEVEL * int(data.passives.get("magnet", 0)))
 	data.xp_gain_mult = (1.0 + PASSIVE_STEP_BONUSES_10_30[wis_lv]) * (1.45 if is_fast_mode() else 1.0)
 	var armor_lv: int = int(data.passives.get("armor", 0))
 	if armor_lv > 0:

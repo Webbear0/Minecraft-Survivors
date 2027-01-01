@@ -57,7 +57,8 @@ func _ready() -> void:
 		var shape_dup: CircleShape2D = (col_shape.shape as CircleShape2D).duplicate()
 		shape_dup.radius = slash_radius
 		col_shape.shape = shape_dup
-	col_shape.position = Vector2(slash_radius * 0.45, 0.0) if arc_half_angle < PI else Vector2.ZERO
+	# 判定圆心必须与绘制的扇形/圆形同心，不能把碰撞体前移到剑气范围之外。
+	col_shape.position = Vector2.ZERO
 
 	# 钻石剑顺时针高速挥舞动画
 	sword_pivot.rotation = -arc_half_angle

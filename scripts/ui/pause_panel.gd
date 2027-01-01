@@ -92,13 +92,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if visible:
 			_close_pause()
 			get_viewport().set_input_as_handled()
-		elif not get_tree().paused and not GameState.is_modal_open():
+		elif not get_tree().paused and not GameState.is_any_modal_open() and not NetworkManager.is_reward_modal_active():
 			open_pause()
 			get_viewport().set_input_as_handled()
 
 
 func open_pause() -> void:
-	if GameState.is_game_over or GameState.is_modal_open() or get_tree().paused:
+	if GameState.is_game_over or GameState.is_any_modal_open() or NetworkManager.is_reward_modal_active() or get_tree().paused:
 		return
 	var scene: Node = get_tree().current_scene
 	if scene != null:

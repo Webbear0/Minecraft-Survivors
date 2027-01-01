@@ -247,7 +247,8 @@ func _on_standard_mode_pressed() -> void:
 
 
 func _on_fast_mode_pressed() -> void:
-	NetworkManager.set_match_mode("fast")
+	if not NetworkManager.set_match_mode("fast"):
+		_status_message = "快速模式需先通关标准模式解锁" if not GameState.is_mode_unlocked("fast") else "当前无法切换房间模式"
 	_refresh_all()
 
 
@@ -314,15 +315,18 @@ func _refresh_mode_ui() -> void:
 	var can_edit_mode: bool = not NetworkManager.is_online or NetworkManager.is_host
 	if NetworkManager.is_connecting:
 		can_edit_mode = false
+	var fast_unlocked: bool = GameState.is_mode_unlocked("fast")
 	var is_fast: bool = NetworkManager.match_mode == "fast"
 	standard_mode_btn.disabled = not can_edit_mode
-	fast_mode_btn.disabled = not can_edit_mode
+	fast_mode_btn.disabled = not can_edit_mode or not fast_unlocked
 	standard_mode_btn.text = "标准模式（当前）" if not is_fast else "标准模式（20分钟）"
-	fast_mode_btn.text = "快速模式（当前）" if is_fast else "快速模式（10分钟）"
+	fast_mode_btn.text = "快速模式（当前）" if is_fast else ("快速模式（10分钟）" if fast_unlocked else "快速模式（通关标准解锁）")
 	standard_mode_btn.modulate = Color(1.0, 0.95, 0.58) if not is_fast else Color.WHITE
-	fast_mode_btn.modulate = Color(0.55, 0.96, 1.0) if is_fast else Color.WHITE
+	fast_mode_btn.modulate = Color(0.55, 0.96, 1.0) if is_fast else (Color.WHITE if fast_unlocked else Color(0.68, 0.70, 0.75, 0.88))
 	if not can_edit_mode:
 		mode_hint_label.text = "模式由房主决定，客机不可修改"
+	elif not fast_unlocked:
+		mode_hint_label.text = "快速模式需先通关标准模式解锁；当前只能选择标准模式"
 	else:
 		mode_hint_label.text = "仅 2 人双排；创建房间前可先选定模式"
 	if NetworkManager.is_online and not NetworkManager.is_host:

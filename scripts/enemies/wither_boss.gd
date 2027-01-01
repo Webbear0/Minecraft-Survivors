@@ -198,7 +198,7 @@ func _spawn_death_waves() -> void:
 
 func _on_death_anim_finished() -> void:
 	if is_inside_tree() and not GameState.is_game_over:
-		if GameState.is_modal_open():
+		if GameState.is_any_modal_open():
 			GameState.pending_victory_after_chest = true
 		else:
 			GameState.finish_game(true)
